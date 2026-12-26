@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Enterprise-licensed upstream SDK fetched at build time (see NOTICE.md)
+packages/ee/embed-sdk/
+
+# Tooling / OS
+.DS_Store
+*.log
+coverage/
+playwright-report/
+test-results/
+.tmp/

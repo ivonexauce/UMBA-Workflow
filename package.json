@@ -1,0 +1,12 @@
+{
+  "name": "umba-workflow",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "bun@1.5.0",
+  "workspaces": [
+    "packages/core/*",
+    "packages/web",
+    "packages/ee/embed-sdk",
+    "packages/pieces/framework"
+  ]
+}
