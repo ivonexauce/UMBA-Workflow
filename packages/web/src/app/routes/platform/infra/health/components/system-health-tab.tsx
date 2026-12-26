@@ -28,12 +28,11 @@ import { AdminControl, adminControl } from '@/lib/admin-control';
 import { HealthCheckStatus } from '@/lib/statuses';
 
 import { DailyHealthStrip } from './daily-health-strip';
+import { BRAND } from '@/lib/brand';
 
-const HARDWARE_DOCS_LINK =
-  'https://www.activepieces.com/docs/install/configuration/hardware#technical-specifications';
+const HARDWARE_DOCS_LINK = BRAND.docsUrl;
 
-const PRODUCTION_SETUP_LINK =
-  'https://www.activepieces.com/docs/install/configure-operate/production-setup#what-it-looks-like';
+const PRODUCTION_SETUP_LINK = BRAND.docsUrl;
 
 // Matches UNKNOWN_VERSION in @activepieces/server-utils: the sentinel the backend reports when
 // it could not read its release from package.json. Not importable here (server-only package).
@@ -100,7 +99,7 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
       status: isVersionUpToDate
         ? HealthCheckStatus.PASSED
         : HealthCheckStatus.FAILED,
-      link: 'https://github.com/activepieces/activepieces/releases',
+      link: `${BRAND.repoUrl}/releases`,
       message: (
         <span className="flex flex-wrap items-center gap-x-2">
           <span>
@@ -120,7 +119,7 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
       status: releaseIntegrityOk
         ? HealthCheckStatus.PASSED
         : HealthCheckStatus.FAILED,
-      link: 'https://www.activepieces.com/docs/install/configuration/overview',
+      link: BRAND.docsUrl,
       message: releaseIntegrityMessage,
     },
     {

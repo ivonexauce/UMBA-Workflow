@@ -47,7 +47,7 @@ type FormInputWithName = FormInput & {
   name: string;
 };
 
-/**We do this because it was the behaviour in previous versions of Activepieces.*/
+/** We keep this because it matches the behaviour of upstream Activepieces versions. */
 const putBackQuotesForInputNames = (
   value: Record<string, unknown>,
   inputs: FormInputWithName[],

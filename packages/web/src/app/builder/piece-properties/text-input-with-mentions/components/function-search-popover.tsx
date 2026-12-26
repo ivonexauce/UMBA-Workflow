@@ -8,6 +8,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 import { FunctionTooltipCard } from './function-hover-popover';
+import { BRAND } from '@/lib/brand';
 
 const SCREEN_MARGIN = 8;
 
@@ -262,5 +263,4 @@ export function FunctionSearchPopover({
   );
 }
 
-export const DEFAULT_FORMULAS_DOCS_URL =
-  'https://www.activepieces.com/docs/flows/using-formulas';
+export const DEFAULT_FORMULAS_DOCS_URL = BRAND.docsUrl;

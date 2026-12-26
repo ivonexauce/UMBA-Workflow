@@ -8,5 +8,17 @@
     "packages/web",
     "packages/ee/embed-sdk",
     "packages/pieces/framework"
-  ]
+  ],
+  "scripts": {
+    "fetch-sdk": "./scripts/fetch-embed-sdk.sh",
+    "dev:web": "cd packages/web && bun run serve",
+    "build:web": "cd packages/web && bun run build",
+    "test:web": "cd packages/web && bun run test",
+    "typecheck:web": "cd packages/web && bun run typecheck",
+    "lint:web": "cd packages/web && bun run lint",
+    "backup": "./scripts/backup.sh",
+    "compose:up": "docker compose up -d --build",
+    "compose:down": "docker compose down",
+    "compose:logs": "docker compose logs -f app"
+  }
 }

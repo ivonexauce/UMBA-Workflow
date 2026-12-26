@@ -1,0 +1,65 @@
+# syntax=docker/dockerfile:1
+#
+# Builds the UMBA Workflow web bundle and overlays it onto the pinned
+# Activepieces 0.95.0 runtime image. The runtime image is used unmodified apart
+# from the static web bundle and the branded email templates; see NOTICE.md.
+
+FROM node:24-bookworm-slim AS web-build
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    BUN_VERSION=1.5.0
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        git \
+        unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Bun (single static binary) for the workspace build.
+RUN set -eux; \
+    ARCH="$(uname -m)"; \
+    if [ "$ARCH" = "x86_64" ]; then \
+      BUN_ASSET="bun-linux-x64-baseline"; \
+    elif [ "$ARCH" = "aarch64" ]; then \
+      BUN_ASSET="bun-linux-aarch64"; \
+    else \
+      echo "Unsupported architecture: $ARCH"; exit 1; \
+    fi; \
+    curl -fsSL --retry 5 --retry-delay 2 \
+      "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/${BUN_ASSET}.zip" \
+      -o /tmp/bun.zip; \
+    unzip -q /tmp/bun.zip -d /tmp/bun; \
+    mv "/tmp/bun/${BUN_ASSET}/bun" /usr/local/bin/bun; \
+    chmod +x /usr/local/bin/bun; \
+    rm -rf /tmp/bun /tmp/bun.zip; \
+    bun --version
+
+WORKDIR /src
+
+# Fetch the non-committed embed SDK before installing workspace dependencies.
+COPY scripts/fetch-embed-sdk.sh scripts/fetch-embed-sdk.sh
+RUN chmod +x scripts/fetch-embed-sdk.sh && ./scripts/fetch-embed-sdk.sh
+
+# Copy the workspace manifests first for better layer caching.
+COPY package.json bun.lock bunfig.toml .npmrc tsconfig.base.json ./
+COPY packages/core ./packages/core
+COPY packages/pieces/framework ./packages/pieces/framework
+COPY packages/web ./packages/web
+
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
+
+RUN cd packages/web && bun run build
+
+ARG AP_BASE_IMAGE=ghcr.io/activepieces/activepieces:0.95.0
+FROM ${AP_BASE_IMAGE}
+
+WORKDIR /usr/src/app
+
+# Replace the upstream web bundle with the UMBA Workflow build and install the
+# branded email templates used by the SMTP sender.
+RUN rm -rf /usr/src/app/dist/packages/web
+COPY --from=web-build /src/dist/packages/web /usr/src/app/dist/packages/web
+COPY deploy/emails/ /usr/src/app/packages/server/api/src/assets/emails/

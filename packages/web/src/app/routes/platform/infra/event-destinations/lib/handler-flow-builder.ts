@@ -15,6 +15,7 @@ import {
   TemplateStatus,
   TemplateType,
 } from '@activepieces/shared';
+import { BRAND } from '@/lib/brand';
 
 const SCHEMA_VERSION = '20';
 const WEBHOOK_PIECE_NAME = '@activepieces/piece-webhook';
@@ -68,7 +69,7 @@ export const handlerFlowBuilder = {
       tags: [],
       blogUrl: null,
       metadata: null,
-      author: 'Activepieces',
+      author: BRAND.productName,
       categories: [],
       pieces: hasOfficialPieceEvents
         ? [WEBHOOK_PIECE_NAME, HTTP_PIECE_NAME]

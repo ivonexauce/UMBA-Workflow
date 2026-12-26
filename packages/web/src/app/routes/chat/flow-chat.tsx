@@ -20,6 +20,7 @@ import {
   Messages,
 } from '@/features/chat';
 import { humanInputApi } from '@/features/forms';
+import { BRAND } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 
 import NotFoundPage from '../404-page';
@@ -92,7 +93,7 @@ export function FlowChat({
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
   const botName =
-    chatUI?.props.botName ?? `${chatUI?.platformName ?? 'Activepieces'} Bot`;
+    chatUI?.props.botName ?? `${chatUI?.platformName ?? BRAND.productName} Bot`;
 
   const { mutate: sendMessage, isPending: isSending } = useMutation({
     mutationFn: async ({

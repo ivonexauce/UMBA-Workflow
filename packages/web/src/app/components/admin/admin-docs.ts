@@ -1,5 +1,5 @@
-const DOCS_BASE_URL = 'https://www.activepieces.com/docs';
+import { BRAND } from '@/lib/brand';
 
 export const adminDocs = {
-  url: (path: string): string => `${DOCS_BASE_URL}/${path}`,
+  url: (_path: string): string => BRAND.docsUrl,
 };

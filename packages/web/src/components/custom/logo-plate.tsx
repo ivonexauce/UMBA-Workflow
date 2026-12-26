@@ -2,6 +2,7 @@ import { VariantProps, cva } from 'class-variance-authority';
 import React from 'react';
 
 import { ImageWithFallback } from '@/components/custom/image-with-fallback';
+import { lightSurfaceLogoSrc } from '@/lib/brand';
 import { logoTint } from '@/lib/logo-tint';
 import { cn } from '@/lib/utils';
 
@@ -65,7 +66,7 @@ export const LogoPlate = React.memo(
       >
         {src ? (
           <ImageWithFallback
-            src={src}
+            src={lightSurfaceLogoSrc(src)}
             alt={alt}
             className={cn(logoPlatePadding({ size }), innerClassName)}
             imageClassName={imageClassName}

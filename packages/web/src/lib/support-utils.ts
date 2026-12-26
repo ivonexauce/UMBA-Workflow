@@ -1,7 +1,9 @@
-function mailHref({ subject }: { subject: string }): string {
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+import { BRAND } from '@/lib/brand';
+
+function supportHref({ subject }: { subject: string }): string {
+  const url = new URL(`${BRAND.issuesUrl}/new`);
+  url.searchParams.set('title', `[Support] ${subject}`);
+  return url.toString();
 }
 
-const SUPPORT_EMAIL = 'support@activepieces.com';
-
-export const supportUtils = { mailHref };
+export const supportUtils = { supportHref };

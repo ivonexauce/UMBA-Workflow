@@ -167,9 +167,11 @@ function BlockedStep({ blockedBy, onClose }: BlockedStepProps) {
         </Button>
         <Button asChild>
           <a
-            href={supportUtils.mailHref({
+            href={supportUtils.supportHref({
               subject: t('Change my account email'),
             })}
+            target="_blank"
+            rel="noopener noreferrer"
           >
             {t('Contact support')}
           </a>

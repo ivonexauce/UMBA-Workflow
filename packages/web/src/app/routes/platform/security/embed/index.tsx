@@ -34,6 +34,7 @@ import { AllowedDomainsStep } from './steps/allowed-domains-step';
 import { DnsStep } from './steps/dns-step';
 import { HostnameStep } from './steps/hostname-step';
 import { SigningKeysStep } from './steps/signing-keys-step';
+import { BRAND } from '@/lib/brand';
 
 const EmbedPage = () => {
   const { platform } = platformHooks.useCurrentPlatform();
@@ -146,7 +147,7 @@ const EmbedPage = () => {
             {description}{' '}
             <a
               {...adminControl(AdminControl.EMBEDDING_DOCS_LINK)}
-              href="https://www.activepieces.com/docs/embedding/overview"
+              href={BRAND.docsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="text-accent-11 underline"

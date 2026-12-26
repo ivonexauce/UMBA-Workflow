@@ -1,10 +1,11 @@
-import { ApFlagId, feedbackUrl } from '@activepieces/shared';
+import { ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 import { MessageSquarePlusIcon, SearchXIcon } from 'lucide-react';
 
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { BRAND } from '@/lib/brand';
 
 const NoResultsFound = () => {
   const { data: showCommunityLinks } = flagsHooks.useFlag<boolean>(
@@ -35,7 +36,7 @@ const NoResultsFound = () => {
           size="sm"
           className="mt-1"
           onClick={() => {
-            window.open(`${feedbackUrl}`, '_blank', 'noopener noreferrer');
+            window.open(BRAND.issuesUrl, '_blank', 'noopener noreferrer');
           }}
         >
           <MessageSquarePlusIcon className="size-4 mr-2" />

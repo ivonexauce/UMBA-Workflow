@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import * as RippleHook from 'use-ripple-hook';
 
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { BRAND } from '@/lib/brand';
 import { brandSeed } from '@/lib/brand-seed';
 
 const ThemeProviderContext = createContext<ThemeProviderState | undefined>(
@@ -52,6 +53,12 @@ export function ThemeProvider({
       primaryColor: branding.colors.primary.default,
       statusColors: branding.statusColors,
     });
+    // Pin the UMBA Workflow dark-mode accent. The accent ramp is generated
+    // from the seed colour, so this token is set after the ramp is written.
+    document.documentElement.style.setProperty(
+      '--accent-dark-11',
+      BRAND.colors.darkAccent,
+    );
   }, [branding]);
 
   const value = {

@@ -51,7 +51,7 @@ describe('secretDetector.containsSecret', () => {
       ['UUID', 'Run 3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b failed'],
       [
         'long URL',
-        'See https://www.activepieces.com/docs/install/configuration/environment-variables#queue-settings',
+        'See https://github.com/ivonexauce/UMBA-Workflow/tree/main/docs/install/configuration/environment-variables#queue-settings',
       ],
       ['git SHA', 'Fixed in commit 9dde75de3eb4a1f2c3d4e5f60718293a4b5c6d7e'],
       ['bare sk- prefix', 'my key starts with sk-'],

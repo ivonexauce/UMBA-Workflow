@@ -3,7 +3,6 @@ import {
   ApFlagId,
   FlowOperationType,
   FlowVersionState,
-  supportUrl,
   UncategorizedFolderId,
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -42,6 +41,7 @@ import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
+import { BRAND } from '@/lib/brand';
 import { useNewWindow } from '@/lib/navigation-utils';
 import { NEW_FLOW_QUERY_PARAM } from '@/lib/route-utils';
 import { cn } from '@/lib/utils';
@@ -216,7 +216,7 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
         <Button
           variant="ghost"
           aria-label={t('Support')}
-          onClick={() => openNewWindow(supportUrl)}
+          onClick={() => openNewWindow(BRAND.issuesUrl)}
         >
           <CircleHelp className="w-4 h-4"></CircleHelp>
           <span className="@max-2xl:hidden">{t('Support')}</span>

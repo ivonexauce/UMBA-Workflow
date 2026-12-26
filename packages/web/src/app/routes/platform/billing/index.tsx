@@ -11,6 +11,9 @@ import { ArrowUpRight, ExternalLink, RefreshCw } from 'lucide-react';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 
+import { BRAND } from '@/lib/brand';
+import { supportUtils } from '@/lib/support-utils';
+
 import {
   AdminPage,
   AdminPageHeader,
@@ -50,9 +53,16 @@ export function BillingPlanTab() {
         <AdminPage>
           <AdminPageHeader
             title={t('Billing & subscription')}
-            description={t(
-              'For questions about billing contact us at support@activepieces.com',
-            )}
+            description={
+              <a
+                href={supportUtils.supportHref(t('Billing & subscription'))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 hover:text-gray-11 transition"
+              >
+                {t('Questions about billing? Contact support on GitHub')}
+              </a>
+            }
           >
             <BillingRefreshButton />
           </AdminPageHeader>

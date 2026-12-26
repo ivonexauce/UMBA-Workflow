@@ -903,7 +903,7 @@ describe('SSOPage', () => {
     ).toBeDefined();
     expect(
       screen.getByRole('link', { name: 'Setup guide' }).getAttribute('href'),
-    ).toBe('https://www.activepieces.com/docs/admin-guide/guides/sso#google');
+    ).toBe('https://github.com/ivonexauce/UMBA-Workflow/tree/main/docs');
   });
 
   it('shows no Google note once Google sign-in works', async () => {

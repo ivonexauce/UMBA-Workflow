@@ -1,16 +1,17 @@
 import { ApFlagId, StatusColors } from '@activepieces/shared';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useMemo, useSyncExternalStore } from 'react';
+
+import {
+  normalizeWebsiteBranding,
+  ResolvedTheme,
+  WebsiteBrandTheme,
+} from '../lib/brand';
 
 import { flagsApi, FlagsMap } from '../api/flags-api';
 
-type WebsiteBrand = {
-  websiteName: string;
-  logos: {
-    fullLogoUrl: string;
-    favIconUrl: string;
-    logoIconUrl: string;
-  };
-  colors: {
+type WebsiteBrand = WebsiteBrandTheme & {
+  colors: WebsiteBrandTheme['colors'] & {
     avatar: string;
     'blue-link': string;
     danger: string;
@@ -34,6 +35,25 @@ type WebsiteBrand = {
   statusColors?: StatusColors;
 };
 const queryKey = ['flags'];
+
+const subscribeToTheme = (onStoreChange: () => void) => {
+  if (typeof MutationObserver === 'undefined') {
+    return () => undefined;
+  }
+  const observer = new MutationObserver(onStoreChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  });
+  return () => observer.disconnect();
+};
+
+const getResolvedThemeSnapshot = (): ResolvedTheme =>
+  typeof document !== 'undefined' &&
+  document.documentElement.getAttribute('data-theme') === 'dark'
+    ? 'dark'
+    : 'light';
+
 export const flagsHooks = {
   queryKey,
   useFlags: () => {
@@ -43,9 +63,17 @@ export const flagsHooks = {
       staleTime: Infinity,
     });
   },
-  useWebsiteBranding: () => {
+  useWebsiteBranding: (): WebsiteBrand => {
     const { data: theme } = flagsHooks.useFlag<WebsiteBrand>(ApFlagId.THEME);
-    return theme!;
+    const resolvedTheme = useSyncExternalStore<ResolvedTheme>(
+      subscribeToTheme,
+      getResolvedThemeSnapshot,
+      () => 'light',
+    );
+    return useMemo(
+      () => normalizeWebsiteBranding(theme!, resolvedTheme) as WebsiteBrand,
+      [theme, resolvedTheme],
+    );
   },
   useFlag: <T>(flagId: ApFlagId) => {
     const data = useSuspenseQuery<FlagsMap, Error>({

@@ -51,6 +51,7 @@ import { cn } from '@/lib/utils';
 
 import { MoveItem, groupUtils, useMover } from './hooks';
 import { MoveAllDialog } from './move-all-dialog';
+import { BRAND } from '@/lib/brand';
 
 export function WorkerGroupSelect({
   kind,
@@ -705,5 +706,4 @@ function NoGroupsHint({
   );
 }
 
-export const DOCS_URL =
-  'https://www.activepieces.com/docs/install/configure-operate/worker-groups';
+export const DOCS_URL = BRAND.docsUrl;

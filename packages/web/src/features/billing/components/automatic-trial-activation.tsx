@@ -260,9 +260,11 @@ const TrialActivationScreen = ({
               </Button>
               <Button size="lg" variant="outline" asChild>
                 <a
-                  href={supportUtils.mailHref({
+                  href={supportUtils.supportHref({
                     subject: t('Trial activation failed'),
                   })}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
                   {t('Contact support')}
                 </a>

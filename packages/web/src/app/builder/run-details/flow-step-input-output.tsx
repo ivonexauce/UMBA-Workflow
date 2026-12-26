@@ -48,6 +48,7 @@ import { SubflowRunCard } from './subflow-run-card';
 import { subflowRunUtils } from './subflow-run-utils';
 import { truncatedInputUtils } from './truncated-input-utils';
 import { useStepOutputInRun } from './use-step-output-in-run';
+import { BRAND } from '@/lib/brand';
 
 type RunActiveTab = 'input' | 'output' | 'timeline' | 'batches';
 
@@ -385,7 +386,7 @@ const TruncatedInputNotice = () => (
         'Some input values were too large to keep in the run logs and are shown as truncated. The step ran with the full values.',
       )}{' '}
       <a
-        href="https://www.activepieces.com/docs/install/troubleshooting/truncated-logs"
+        href={BRAND.docsUrl}
         target="_blank"
         rel="noreferrer"
         className="text-accent-11 underline"

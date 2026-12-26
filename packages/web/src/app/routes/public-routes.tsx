@@ -3,6 +3,7 @@ import React, { Suspense } from 'react';
 import { PageTitle } from '@/app/components/page-title';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
+import { LandingRoute } from '@/features/landing/landing-route';
 import { shellHandles } from '@/lib/shell-handle';
 
 import { TemplateDetailsWrapper } from '../guards/template-details-wrapper';
@@ -34,6 +35,10 @@ function SuspenseWrapper({ children }: { children: React.ReactNode }) {
 }
 
 export const publicRoutes = [
+  {
+    path: '/',
+    element: <LandingRoute />,
+  },
   {
     path: '/embed',
     element: <EmbedPage></EmbedPage>,

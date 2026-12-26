@@ -8,10 +8,31 @@
   <title><%= apTitle %></title>
 
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="UMBA Workflow by UMBA Consulting Engineers — build and automate office workflows with a visual editor." />
+  <meta name="theme-color" content="#8142E3" />
+  <meta property="og:title" content="UMBA Workflow" />
+  <meta property="og:description" content="Build and automate office workflows with a visual editor." />
+  <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="/logo-192.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/logo-180.png">
   <link rel="icon" type="image/x-icon" href="<%= apFavicon %>">
+  <link rel="manifest" href="/site.webmanifest">
+  <script>
+    // Apply the saved theme before first paint so dark-mode users do not see a
+    // light flash on the landing page.
+    (function () {
+      try {
+        var saved = localStorage.getItem('vite-ui-theme');
+        var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = saved === 'dark' || saved === 'system' ? (saved === 'system' ? (systemDark ? 'dark' : 'light') : 'dark') : 'light';
+        if (saved === 'dark' || saved === 'system') {
+          document.documentElement.setAttribute('data-theme', resolved);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <script>
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID !== 'function' && typeof crypto.getRandomValues === 'function') {
       crypto.randomUUID = function randomUUID() {
@@ -31,5 +52,4 @@
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
-
 </html>

@@ -2,7 +2,6 @@ import { AIProviderName, isNil } from '@activepieces/core-utils';
 import {
   AiUsageDimension,
   AiUsageItem,
-  DEFAULT_BRAND_LOGOS,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
@@ -19,6 +18,7 @@ import {
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { SUPPORTED_AI_PROVIDERS } from '@/features/agents';
+import { BRAND } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 
 import { ProviderLogo } from '../providers-tab/provider-logo';
@@ -79,8 +79,8 @@ export function ItemIcon({ item }: { item: AiUsageItem }) {
   if (item.provider === AIProviderName.ACTIVEPIECES) {
     return (
       <LogoPlate
-        src={DEFAULT_BRAND_LOGOS.logoIconUrl}
-        alt={t('Activepieces')}
+        src={BRAND.logos.light}
+        alt={BRAND.productName}
         className="size-4"
       />
     );

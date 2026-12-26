@@ -546,6 +546,8 @@ const StepSection = ({
   </section>
 );
 
+// Upstream server constant (packages/server/api/src/app/ee/authentication/saml-authn/saml-client.ts).
+// Must stay in sync with the SAML_SP_ENTITY_ID used by the API.
 const SAML_ENTITY_ID = 'Activepieces';
 
 const Saml2FormValues = z.object({

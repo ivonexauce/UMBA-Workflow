@@ -18,9 +18,9 @@ import {
   trackedEventsCatalog,
   TrackedEventGroup,
 } from './tracked-events-catalog';
+import { BRAND } from '@/lib/brand';
 
-const TELEMETRY_DOCS_URL =
-  'https://www.activepieces.com/docs/install/configure-operate/telemetry';
+const TELEMETRY_DOCS_URL = BRAND.docsUrl;
 
 export const TrackedEventsDialog = () => {
   const groups = trackedEventsCatalog.buildGroups();

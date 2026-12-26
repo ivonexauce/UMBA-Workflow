@@ -28,6 +28,7 @@ import {
 import { billingUtils, enterpriseMotion } from '../utils/billing-utils';
 import { FeatureKey } from '../utils/platform-features';
 import { selfServeTrialCopy } from '../utils/self-serve-trial-utils';
+import { BRAND } from '@/lib/brand';
 
 export const CurrentSubscriptionCard = ({
   info,
@@ -233,7 +234,7 @@ function buildSalesUrl({
   return url.toString();
 }
 
-const SALES_URL = 'https://www.activepieces.com/sales';
+const SALES_URL = BRAND.companyUrl;
 
 type CurrentSubscriptionCardProps = {
   info: PlatformBillingInformation;

@@ -10,7 +10,10 @@ dist/
 !.env.example
 
 # Enterprise-licensed upstream SDK fetched at build time (see NOTICE.md)
-packages/ee/embed-sdk/
+packages/ee/
+
+# Supplied logo pack (source assets; derived files live in packages/web/public/)
+brand/
 
 # Tooling / OS
 .DS_Store

@@ -50,6 +50,7 @@ import {
 
 import { useOptionalTableStore } from './ap-table-state-provider';
 import { FieldsMappingControl } from './fields-mapping';
+import { BRAND } from '@/lib/brand';
 
 const ImportTableDialog = ({
   open,
@@ -425,8 +426,7 @@ async function readJsonTemplate(file: File): Promise<SharedTemplate | null> {
   };
 }
 
-const TABLE_TEMPLATE_DOCS_URL =
-  'https://www.activepieces.com/docs/tables/import-export#importing-a-json-template';
+const TABLE_TEMPLATE_DOCS_URL = BRAND.docsUrl;
 
 ImportTableDialog.displayName = 'ImportTableDialog';
 export { ImportTableDialog };

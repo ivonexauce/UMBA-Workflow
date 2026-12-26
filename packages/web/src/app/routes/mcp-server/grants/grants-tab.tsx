@@ -33,8 +33,9 @@ import { useMcpNav } from '../mcp-nav';
 import { PageBand } from '../page-band';
 
 import { buildGrantsColumns } from './grants-columns';
+import { BRAND } from '@/lib/brand';
 
-const DOCS_URL = 'https://www.activepieces.com/docs/mcp/overview';
+const DOCS_URL = BRAND.docsUrl;
 const DEFAULT_PAGE_SIZE = 10;
 
 export function GrantsTab() {

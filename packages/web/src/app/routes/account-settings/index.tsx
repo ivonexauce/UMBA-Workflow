@@ -16,6 +16,7 @@ import { AccountDetailsCard } from './account-details-card';
 import { LanguageSelect } from './language-select';
 import { ProfileSummary } from './profile-summary';
 import { ThemePicker } from './theme-picker';
+import { BRAND } from '@/lib/brand';
 
 export function AccountSettingsPage() {
   const themeTitleId = useId();
@@ -60,7 +61,7 @@ export function AccountSettingsPage() {
                   className="text-accent-11 hover:underline"
                   rel="noopener noreferrer"
                   target="_blank"
-                  to="https://www.activepieces.com/docs/about/i18n"
+                  to={BRAND.docsUrl}
                 >
                   {t('Help translate Activepieces →')}
                 </Link>

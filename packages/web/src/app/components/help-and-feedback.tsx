@@ -1,4 +1,4 @@
-import { ApFlagId, supportUrl } from '@activepieces/shared';
+import { ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 import { BookOpen, CircleHelp, History } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -10,6 +10,7 @@ import {
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { BRAND } from '@/lib/brand';
 
 export const HelpAndFeedback = () => {
   const { data: showCommunity } = flagsHooks.useFlag<boolean>(
@@ -25,7 +26,7 @@ export const HelpAndFeedback = () => {
       <DropdownMenuSubContent className="w-[220px]">
         <DropdownMenuItem asChild>
           <Link
-            to="https://activepieces.com/docs"
+            to={BRAND.docsUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex justify-between w-full"
@@ -39,7 +40,7 @@ export const HelpAndFeedback = () => {
 
         <DropdownMenuItem asChild>
           <Link
-            to="https://github.com/activepieces/activepieces/releases"
+            to={`${BRAND.repoUrl}/releases`}
             target="_blank"
             rel="noopener noreferrer"
             className="flex justify-between w-full"
@@ -58,7 +59,7 @@ export const HelpAndFeedback = () => {
             </div>
             <DropdownMenuItem asChild>
               <Link
-                to={supportUrl}
+                to={BRAND.issuesUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex justify-between w-full"

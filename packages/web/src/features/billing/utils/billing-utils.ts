@@ -13,6 +13,7 @@ import { t } from 'i18next';
 
 import { formatUtils } from '@/lib/format-utils';
 import { CreditsSeverity } from '@/lib/statuses';
+import { BRAND } from '@/lib/brand';
 
 const DAILY_RESET_INTERVAL = 'day';
 
@@ -231,8 +232,7 @@ export const billingUtils = {
 const BILLING_DATE_FORMAT = 'MMM D, YYYY';
 
 export const enterpriseDocs = {
-  switchToEnterpriseUrl:
-    'https://www.activepieces.com/docs/install/configuration/overview#enterprise-edition-optional',
+  switchToEnterpriseUrl: BRAND.docsUrl,
 };
 
 export const enterpriseMotion = {
