@@ -1,5 +1,5 @@
-import { BRAND, isUpstreamBrandUrl } from '@/lib/brand';
 import { api } from '@/lib/api';
+import { BRAND, isUpstreamBrandUrl } from '@/lib/brand';
 
 export type FlagsMap = Record<string, boolean | string | object | undefined>;
 

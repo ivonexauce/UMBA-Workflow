@@ -8,6 +8,9 @@
       "@/*": [
         "./src/*"
       ],
+      "@activepieces/core-utils": [
+        "../../packages/core/utils/src"
+      ],
       "@activepieces/shared": [
         "../../packages/core/shared/src"
       ],

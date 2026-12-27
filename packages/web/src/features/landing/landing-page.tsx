@@ -283,9 +283,7 @@ export function LandingPage() {
                 </div>
               </div>
               <p className="ul-canvas-caption">
-                <span className="ul-chip-example ul-chip-inline">
-                  Example
-                </span>
+                <span className="ul-chip-example ul-chip-inline">Example</span>
                 Illustrative reimbursement workflow — not a live demo.
               </p>
             </div>
@@ -304,8 +302,8 @@ export function LandingPage() {
                 A reimbursement workflow, start to finish
               </h2>
               <p className="ul-section-lead">
-                Here is one office process you can build in the visual editor:
-                a form submission becomes a structured record, waits for human
+                Here is one office process you can build in the visual editor: a
+                form submission becomes a structured record, waits for human
                 approval, and ends with an email.
               </p>
             </div>
@@ -356,8 +354,7 @@ export function LandingPage() {
               </h2>
               <p className="ul-section-lead">
                 The Community Edition includes the visual builder, triggers,
-                actions and data tools you need to automate recurring
-                processes.
+                actions and data tools you need to automate recurring processes.
               </p>
             </div>
 
@@ -365,7 +362,10 @@ export function LandingPage() {
               {CAPABILITIES.map((capability) => {
                 const Icon = capability.icon;
                 return (
-                  <article className="ul-capability-card" key={capability.title}>
+                  <article
+                    className="ul-capability-card"
+                    key={capability.title}
+                  >
                     <span className="ul-capability-icon">
                       <Icon aria-hidden="true" />
                     </span>
@@ -379,10 +379,10 @@ export function LandingPage() {
             <p className="ul-edition-note">
               <Lock aria-hidden="true" />
               <span>
-                UMBA Workflow is built on the open-source Activepieces
-                Community Edition (v0.95.0). Enterprise-only features such as
-                SSO, embedded portals and platform-managed SMTP are not enabled
-                in this default setup.
+                UMBA Workflow is built on the open-source Activepieces Community
+                Edition (v0.95.0). Enterprise-only features such as SSO,
+                embedded portals and platform-managed SMTP are not enabled in
+                this default setup.
               </span>
             </p>
           </div>
@@ -450,8 +450,8 @@ export function LandingPage() {
                 <h4>Open it</h4>
                 <p>
                   Go to{' '}
-                  <a href="http://localhost:8080">http://localhost:8080</a>.
-                  The first account you create becomes the workspace owner.
+                  <a href="http://localhost:8080">http://localhost:8080</a>. The
+                  first account you create becomes the workspace owner.
                 </p>
 
                 <h4>Stop or reset</h4>
@@ -467,10 +467,7 @@ export function LandingPage() {
                 </ul>
               </article>
 
-              <article
-                className="ul-start-card"
-                aria-labelledby="ul-vps-title"
-              >
+              <article className="ul-start-card" aria-labelledby="ul-vps-title">
                 <div className="ul-start-card-head">
                   <span className="ul-start-icon">
                     <Server aria-hidden="true" />
@@ -492,8 +489,7 @@ export function LandingPage() {
                     and Compose v2, and a domain pointed at it
                   </li>
                   <li>
-                    <Check aria-hidden="true" /> Ports 80 and 443 open for
-                    HTTPS
+                    <Check aria-hidden="true" /> Ports 80 and 443 open for HTTPS
                   </li>
                 </ul>
 
@@ -503,9 +499,9 @@ export function LandingPage() {
                 <h4>Required values in .env</h4>
                 <ul className="ul-check-list">
                   <li>
-                    <Check aria-hidden="true" />{' '}
-                    <code>AP_FRONTEND_URL</code> — your public HTTPS URL, used
-                    for redirects, OAuth callbacks, form links and webhook URLs
+                    <Check aria-hidden="true" /> <code>AP_FRONTEND_URL</code> —
+                    your public HTTPS URL, used for redirects, OAuth callbacks,
+                    form links and webhook URLs
                   </li>
                   <li>
                     <Check aria-hidden="true" />{' '}
@@ -513,9 +509,8 @@ export function LandingPage() {
                     password
                   </li>
                   <li>
-                    <Check aria-hidden="true" />{' '}
-                    <code>AP_ENCRYPTION_KEY</code> — 32 hex characters from{' '}
-                    <code>openssl rand -hex 16</code>
+                    <Check aria-hidden="true" /> <code>AP_ENCRYPTION_KEY</code>{' '}
+                    — 32 hex characters from <code>openssl rand -hex 16</code>
                   </li>
                   <li>
                     <Check aria-hidden="true" /> <code>AP_JWT_SECRET</code> —
@@ -537,8 +532,7 @@ export function LandingPage() {
                     <span>
                       <strong>Persistent storage.</strong> PostgreSQL, Redis and
                       the app cache live in named Docker volumes, so containers
-                      can be recreated without losing workflows or
-                      connections.
+                      can be recreated without losing workflows or connections.
                     </span>
                   </p>
                   <p>
@@ -630,11 +624,7 @@ export function LandingPage() {
             >
               {BRAND.companyName}
             </a>
-            <a
-              href={BRAND.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a href={BRAND.repoUrl} target="_blank" rel="noopener noreferrer">
               GitHub repository
             </a>
             <a
@@ -658,13 +648,7 @@ export function LandingPage() {
   );
 }
 
-function CodeBlock({
-  label,
-  children,
-}: {
-  label: string;
-  children: string;
-}) {
+function CodeBlock({ label, children }: { label: string; children: string }) {
   return (
     <div className="ul-code">
       <div className="ul-code-label">{label}</div>

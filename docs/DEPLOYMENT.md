@@ -41,6 +41,31 @@ NOTICE.md             # Third-party license notices
 - Around 4 GB of free memory for the containers
 - A reverse proxy with automatic HTTPS (Caddy is used in the example)
 
+## Private staging checklist
+
+Before pointing DNS at the VPS, verify the stack on `127.0.0.1` only:
+
+1. Clone and configure (steps below), but **do not** set `AP_FRONTEND_URL` to the public domain yet — keep `http://localhost:8080` for staging.
+2. `docker compose up -d --build`
+3. Confirm the app binds to `127.0.0.1` only:
+   ```bash
+   docker compose ps --format "{{.Name}} {{.Ports}}"
+   # app should show: 127.0.0.1:8080->80/tcp
+   # postgres, redis and worker should show NO host port mapping
+   ```
+4. Confirm database and Redis ports are not publicly exposed:
+   ```bash
+   # These should return nothing (no host ports mapped)
+   ss -ltnp | grep -E ':5432|:6379'
+   ```
+5. Verify `https` termination happens at the reverse proxy (Caddy on the host), not inside the app container:
+   ```bash
+   cat deploy/Caddyfile
+   # workflow.umbaconsulting.com {
+   #     reverse_proxy 127.0.0.1:8080
+   # }
+   ```
+
 ## Steps
 
 ### 1. Clone and configure
@@ -48,7 +73,7 @@ NOTICE.md             # Third-party license notices
 ```bash
 git clone https://github.com/ivonexauce/UMBA-Workflow.git
 cd UMBA-Workflow
-git checkout feature/umba-workflow-rebrand   # or main after the base is pushed
+git checkout feature/umba-workflow-rebrand   # staging branch; do not merge to main
 
 cp .env.example .env
 ```
@@ -63,13 +88,11 @@ openssl rand -hex 24   # AP_POSTGRES_PASSWORD
 
 Edit `.env` and set:
 
-- `AP_FRONTEND_URL=https://workflow.umbaconsulting.com`  (required — used for sign-in redirects, email links, OAuth callbacks, form/public URLs and webhook URLs)
+- `AP_FRONTEND_URL` — for staging keep `http://localhost:8080`; for production set `https://workflow.umbaconsulting.com` (used for sign-in redirects, email links, OAuth callbacks, form/public URLs and webhook URLs)
 - `AP_POSTGRES_PASSWORD=<strong password>`
 - `AP_ENCRYPTION_KEY=<32 hex chars>`
 - `AP_JWT_SECRET=<32 hex chars>`
-- `AP_PORT=8080` (host publish port only: the app is published on
-  `127.0.0.1:8080` and listens on port `80` inside the container; Compose
-  overrides `AP_PORT=80` for the container processes)
+- `AP_PORT=8080` (host publish port only: the app is published on `127.0.0.1:8080` and listens on port `80` inside the container; Compose overrides `AP_PORT=80` for the container processes)
 
 Optional SMTP (only needed for email verification / password reset / invites):
 
@@ -82,13 +105,11 @@ Optional SMTP (only needed for email verification / password reset / invites):
 docker compose up -d --build
 ```
 
-The app container is published on `127.0.0.1:8080:80` (localhost only, not
-exposed to the public internet directly).
+The app container is published on `127.0.0.1:8080:80` (localhost only, not exposed to the public internet directly).
 
 ### 4. Put HTTPS in front
 
-Use Caddy (or nginx/Traefik) as a reverse proxy to serve HTTPS with automatic
-certificates:
+Use Caddy (or nginx/Traefik) as a reverse proxy to serve HTTPS with automatic certificates:
 
 ```caddy
 workflow.umbaconsulting.com {
@@ -97,13 +118,26 @@ workflow.umbaconsulting.com {
 }
 ```
 
-Run Caddy on the host (outside Compose) or as a separate Compose service. The
-example `deploy/Caddyfile` proxies to `127.0.0.1:8080`.
+Run Caddy on the host (outside Compose) or as a separate Compose service. The example `deploy/Caddyfile` proxies to `127.0.0.1:8080`.
 
-### 5. First sign-in
+### 5. Owner setup — prevent public registration before you create the owner
 
-Open https://workflow.umbaconsulting.com. The first account you create becomes
-the workspace owner.
+The first account created on a fresh UMBA Workflow instance becomes the workspace owner. To prevent public registration before you (the administrator) create that owner account:
+
+**Option A — staging-only (no SMTP yet):** Before opening the instance publicly, complete sign-up yourself at `http://localhost:8080/sign-up` (or via the landing page "Open Workflow"). This first account becomes the owner. Only then point DNS / expose HTTPS.
+
+**Option B — block public sign-up via platform settings:** After creating the owner account, sign in as owner and go to Platform settings → General → Registration. Set registration to "invite only" or disable public sign-up so no additional accounts can self-register. Invite teammates through the platform admin members page instead.
+
+There is no configuration flag to disable registration before the first account exists — the first account is intentionally unconstrained so you can bootstrap. Treat the first sign-up as a privileged step and perform it immediately after deploying, before exposing the instance to users.
+
+Verify owner registration:
+- Open `https://workflow.umbaconsulting.com` (or `http://localhost:8080` staging).
+- The landing page "Open Workflow" CTA links to `/sign-in`; unauthenticated access to `/flows` redirects to `/sign-in`.
+- Create the first account; it becomes workspace owner. Confirm via the automations dashboard.
+
+### 6. First sign-in
+
+Open https://workflow.umbaconsulting.com. The first account you create becomes the workspace owner.
 
 ## Required environment variables and public URLs
 
@@ -184,6 +218,30 @@ docker compose up -d
 The database dump is enough to restore flows, connections, users, tables and
 run history on the same deployment. Volume archives also cover filesystem
 state for a clean server rebuild.
+
+**Never overwrite an existing production database.** Test restores into an
+isolated instance first (different port / fresh database), e.g.:
+
+```bash
+docker run --rm --name umba-restore-test-pg -e POSTGRES_PASSWORD=restoretest \
+  -p 127.0.0.1:55432:5432 -d pgvector/pgvector:0.8.0-pg16
+docker exec umba-restore-test-pg psql -U postgres -c "CREATE DATABASE umba_restore_test;"
+gunzip -c backups/umba-workflow-<timestamp>.sql.gz \
+  | docker exec -i umba-restore-test-pg psql -U postgres -d umba_restore_test
+```
+
+### Rollback
+
+To roll back a bad update, redeploy the previous image/commit:
+
+```bash
+git checkout <previous-commit>
+docker compose up -d --build
+```
+
+Named volumes persist data across rollbacks. If a migration was applied, roll
+back the code first and assess whether data migration is reversible before
+restoring volumes from a pre-update backup.
 
 ## Updates
 
