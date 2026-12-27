@@ -2,16 +2,16 @@
 # Backup UMBA Workflow: PostgreSQL dump + named volume archives.
 #
 # Usage:
-#   ./scripts/backup.sh                 # creates backups/umba-workflow-<date>.tar.gz
+#   ./scripts/backup.sh                 # writes umba-workflow-<date>.sql.gz plus one tar.gz per volume
 #   ./scripts/backup.sh --no-stop       # do not stop app/worker containers before dump
 #
-# Restore:
+# Restore (see docs/DEPLOYMENT.md for the full walkthrough):
 #   # Stop the stack
 #   docker compose stop app worker
 #   # Restore the database
 #   gunzip -c backups/umba-workflow-<date>.sql.gz | docker compose exec -T postgres psql -U "$AP_POSTGRES_USERNAME" -d "$AP_POSTGRES_DATABASE"
 #   # Restore volumes (extract each volume tar into a temp container and copy to the volume path)
-#   docker run --rm -v umba_workflow_postgres_data:/pgdata -v $(pwd)/backups:/backup alpine sh -c "cd /pgdata && rm -rf * && tar xzf /backup/umba-workflow-<date>-postgres_data.tar.gz"
+#   docker run --rm -v umba_workflow_postgres_data:/target -v "$(pwd)/backups":/backup alpine sh -c "rm -rf /target/* && tar xzf /backup/umba-workflow-<date>-postgres_data.tar.gz -C /target"
 #   docker compose start app worker
 set -euo pipefail
 

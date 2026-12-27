@@ -1,8 +1,8 @@
-# syntax=docker/dockerfile:1
-#
 # Builds the UMBA Workflow web bundle and overlays it onto the pinned
 # Activepieces 0.95.0 runtime image. The runtime image is used unmodified apart
 # from the static web bundle and the branded email templates; see NOTICE.md.
+
+ARG AP_BASE_IMAGE=ghcr.io/activepieces/activepieces:0.95.0
 
 FROM node:24-bookworm-slim AS web-build
 
@@ -53,7 +53,6 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 
 RUN cd packages/web && bun run build
 
-ARG AP_BASE_IMAGE=ghcr.io/activepieces/activepieces:0.95.0
 FROM ${AP_BASE_IMAGE}
 
 WORKDIR /usr/src/app

@@ -33,6 +33,11 @@ vi.mock('@/components/providers/embed-provider', () => ({
   }),
 }));
 
+vi.mock('@/app/guards/default-route', () => ({
+  DefaultRoute: () =>
+    React.createElement('div', { 'data-testid': 'app-default-route' }),
+}));
+
 import { normalizeWebsiteBranding, lightSurfaceLogoSrc, BRAND } from '@/lib/brand';
 import { LandingRoute } from '@/features/landing/landing-route';
 import { MemoryRouter } from 'react-router-dom';
@@ -118,10 +123,81 @@ describe('LandingRoute public vs embedded', () => {
     expect(screen.getAllByRole('link', { name: /Open Workflow/i }).length).toBeGreaterThan(0);
   });
 
+  it('sends signed-in visitors to the application default route', () => {
+    localStorage.setItem('token', 'test-session-token');
+    try {
+      render(
+        React.createElement(MemoryRouter, null, React.createElement(LandingRoute)),
+      );
+      expect(screen.getByTestId('app-default-route')).not.toBeNull();
+      expect(document.getElementById('top')).toBeNull();
+    } finally {
+      localStorage.removeItem('token');
+    }
+  });
+
   it('sets descriptive document title on public landing', () => {
     render(
       React.createElement(MemoryRouter, null, React.createElement(LandingRoute)),
     );
     expect(document.title).toBe('UMBA Workflow — Build and automate office workflows with a visual editor.');
+  });
+
+  it('links navigation anchors and CTAs to real in-page destinations', () => {
+    const { container } = render(
+      React.createElement(MemoryRouter, null, React.createElement(LandingRoute)),
+    );
+
+    expect(screen.getByTestId('landing-open-workflow').getAttribute('href')).toBe('/flows');
+    expect(screen.getByTestId('landing-run-locally').getAttribute('href')).toBe('#run-locally');
+
+    for (const link of screen.getAllByRole('link', { name: /Open Workflow/i })) {
+      expect(link.getAttribute('href')).toBe('/flows');
+    }
+
+    for (const [label, id] of [
+      ['Example', 'example'],
+      ['Capabilities', 'capabilities'],
+      ['Get started', 'get-started'],
+    ] as const) {
+      const links = screen.getAllByRole('link', { name: label });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) {
+        expect(link.getAttribute('href')).toBe(`#${id}`);
+      }
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+
+    expect(document.getElementById('run-locally')).not.toBeNull();
+    expect(document.getElementById('main-content')).not.toBeNull();
+
+    // The reimbursement workflow is clearly labelled as an illustrative example.
+    expect(screen.getAllByText(/not a live demo/i).length).toBeGreaterThan(0);
+    expect(container.textContent).toContain('docker compose up -d --build');
+    expect(container.textContent).toContain('docker compose down -v');
+  });
+
+  it('links to the company, repository, upstream project and docs paths', () => {
+    render(
+      React.createElement(MemoryRouter, null, React.createElement(LandingRoute)),
+    );
+
+    const company = screen.getAllByRole('link', {
+      name: BRAND.companyName,
+    });
+    expect(company.length).toBeGreaterThan(0);
+    expect(company.some((link) => link.getAttribute('href') === BRAND.companyUrl)).toBe(true);
+
+    const repo = screen.getAllByRole('link', {
+      name: /GitHub repository/i,
+    });
+    expect(repo.length).toBeGreaterThan(0);
+    expect(repo.some((link) => link.getAttribute('href') === BRAND.repoUrl)).toBe(true);
+
+    const upstream = screen.getAllByRole('link', {
+      name: /Built on Activepieces/i,
+    });
+    expect(upstream.length).toBeGreaterThan(0);
+    expect(upstream[0]?.getAttribute('href')).toBe(BRAND.upstreamUrl);
   });
 });

@@ -21,10 +21,13 @@ trap 'rm -rf "$TMP"' EXIT
 echo "Fetching packages/ee from $UPSTREAM_REPO @ $UPSTREAM_TAG ..."
 git clone --quiet --depth 1 --filter=blob:none --sparse \
   --branch "$UPSTREAM_TAG" "$UPSTREAM_REPO" "$TMP/upstream"
-git -C "$TMP/upstream" sparse-checkout set packages/ee/embed-sdk packages/ee/LICENSE
+# Cone-mode sparse-checkout only accepts directories; the LICENSE is pulled
+# separately with `git show` so the SDK package directory is all that is
+# checked out on disk.
+git -C "$TMP/upstream" sparse-checkout set packages/ee/embed-sdk
 
 mkdir -p "$DEST"
 rm -rf "$SDK"
 cp -R "$TMP/upstream/packages/ee/embed-sdk" "$SDK"
-cp "$TMP/upstream/packages/ee/LICENSE" "$DEST/LICENSE"
+git -C "$TMP/upstream" show "HEAD:packages/ee/LICENSE" > "$DEST/LICENSE"
 echo "Fetched embed-sdk into $SDK"

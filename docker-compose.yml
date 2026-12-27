@@ -2,12 +2,12 @@ name: umba-workflow
 
 x-umba-image: &umba-image
   image: umba-workflow:local
-  build:
-    context: .
 
 services:
   app:
     <<: *umba-image
+    build:
+      context: .
     restart: unless-stopped
     depends_on:
       postgres:
@@ -19,6 +19,9 @@ services:
     env_file: .env
     environment:
       - AP_CONTAINER_TYPE=APP
+      # AP_PORT in .env is the host publish port; inside the container the API
+      # always listens on 80 (the port the healthcheck and mapping target).
+      - AP_PORT=80
     volumes:
       - cache_data:/usr/src/app/cache
     healthcheck:
@@ -37,6 +40,7 @@ services:
     env_file: .env
     environment:
       - AP_CONTAINER_TYPE=WORKER
+      - AP_PORT=80
     # Let an in-flight run finish before the worker stops: AP_FLOW_TIMEOUT_SECONDS + 105s.
     stop_grace_period: 705s
     volumes:

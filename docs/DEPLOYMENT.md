@@ -67,7 +67,9 @@ Edit `.env` and set:
 - `AP_POSTGRES_PASSWORD=<strong password>`
 - `AP_ENCRYPTION_KEY=<32 hex chars>`
 - `AP_JWT_SECRET=<32 hex chars>`
-- `AP_PORT=8080` (app binds to `127.0.0.1:8080` only)
+- `AP_PORT=8080` (host publish port only: the app is published on
+  `127.0.0.1:8080` and listens on port `80` inside the container; Compose
+  overrides `AP_PORT=80` for the container processes)
 
 Optional SMTP (only needed for email verification / password reset / invites):
 
@@ -111,12 +113,20 @@ the workspace owner.
 | `AP_ENCRYPTION_KEY` | Data encryption key (32 hex chars) | `openssl rand -hex 16` |
 | `AP_JWT_SECRET` | JWT signing secret | `openssl rand -hex 32` |
 | `AP_POSTGRES_PASSWORD` | Database password | strong password |
+| `AP_TELEMETRY_ENABLED` | Server-side product telemetry fallback; keep `false` unless opted in | `false` |
+| `AP_POSTHOG_PROJECT_TOKEN` | Browser analytics token; blank disables the default upstream PostHog project | (blank) |
 | `AP_SMTP_*` | Outgoing email (optional) | your SMTP provider |
 
 `AP_FRONTEND_URL` must be the exact public URL users open in the browser.
 Auth callbacks (OAuth, SAML), webhook URLs, and form/public URLs are derived
 from it. If you change it later, existing webhook URLs and OAuth redirect
 registrations may need updating.
+
+Product telemetry is off by default in `.env.example`: `AP_POSTHOG_PROJECT_TOKEN`
+is blank so the web app does not initialise the upstream default PostHog
+project, and `AP_TELEMETRY_ENABLED=false` disables the server fallback. To opt
+in later, supply your own PostHog project token and enable product telemetry
+in the platform admin settings.
 
 ## Persistent storage
 
@@ -135,8 +145,45 @@ Containers can be recreated without losing workflows or connections.
 ```
 
 This stops the app/worker, dumps the PostgreSQL database, archives the named
-volumes, and restarts the stack. Copy the archives off the server. See
-`scripts/backup.sh` for restore steps.
+volumes, and restarts the stack. Archives are written to `backups/` with a
+timestamp, e.g. `umba-workflow-20261227-120000.sql.gz` plus one tar per named
+volume. Copy the archives off the server and test restores periodically.
+
+### Restore
+
+Restore the database dump with the stack running but app/worker stopped:
+
+```bash
+# Load the values from .env
+set -a; . ./.env; set +a
+
+docker compose stop app worker
+gunzip -c backups/umba-workflow-<timestamp>.sql.gz \
+  | docker compose exec -T postgres psql \
+      -U "$AP_POSTGRES_USERNAME" -d "$AP_POSTGRES_DATABASE"
+docker compose start app worker
+```
+
+For a full volume restore (for example after moving to a new server), stop all
+services first, then extract each archived volume into its named volume:
+
+```bash
+docker compose down
+docker run --rm -v umba_workflow_postgres_data:/target \
+  -v "$(pwd)/backups":/backup alpine \
+  sh -c 'rm -rf /target/* && tar xzf /backup/umba-workflow-<timestamp>-postgres_data.tar.gz -C /target'
+docker run --rm -v umba_workflow_redis_data:/target \
+  -v "$(pwd)/backups":/backup alpine \
+  sh -c 'rm -rf /target/* && tar xzf /backup/umba-workflow-<timestamp>-redis_data.tar.gz -C /target'
+docker run --rm -v umba_workflow_cache:/target \
+  -v "$(pwd)/backups":/backup alpine \
+  sh -c 'rm -rf /target/* && tar xzf /backup/umba-workflow-<timestamp>-cache.tar.gz -C /target'
+docker compose up -d
+```
+
+The database dump is enough to restore flows, connections, users, tables and
+run history on the same deployment. Volume archives also cover filesystem
+state for a clean server rebuild.
 
 ## Updates
 

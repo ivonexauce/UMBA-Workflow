@@ -12,8 +12,12 @@ export const BRAND = {
   productName: 'UMBA Workflow',
   companyName: 'UMBA Consulting Engineers',
   companyUrl: 'https://umbaconsulting.com',
+  privacyUrl: 'https://umbaconsulting.com/privacy',
+  termsUrl: 'https://umbaconsulting.com/terms',
   repoUrl: 'https://github.com/ivonexauce/UMBA-Workflow',
-  docsUrl: 'https://github.com/ivonexauce/UMBA-Workflow/tree/main/docs',
+  // The rebrand lives on the feature branch until it is merged into main.
+  docsUrl:
+    'https://github.com/ivonexauce/UMBA-Workflow/tree/feature/umba-workflow-rebrand/docs',
   issuesUrl: 'https://github.com/ivonexauce/UMBA-Workflow/issues',
   upstreamUrl: 'https://github.com/activepieces/activepieces',
   colors: {

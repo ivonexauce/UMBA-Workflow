@@ -33,6 +33,7 @@ https://github.com/ivonexauce/UMBA-Workflow
 ```bash
 git clone https://github.com/ivonexauce/UMBA-Workflow.git
 cd UMBA-Workflow
+git checkout feature/umba-workflow-rebrand
 cp .env.example .env
 
 # Generate secrets and paste them into .env:

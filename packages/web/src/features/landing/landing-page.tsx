@@ -29,6 +29,7 @@ const CLONE_URL = `${BRAND.repoUrl}.git`;
 
 const LOCAL_COMMANDS = `git clone ${CLONE_URL}
 cd UMBA-Workflow
+git checkout feature/umba-workflow-rebrand
 cp .env.example .env
 
 # Generate the secrets and paste them into .env:
@@ -40,6 +41,7 @@ docker compose up -d --build`;
 
 const VPS_COMMANDS = `git clone ${CLONE_URL}
 cd UMBA-Workflow
+git checkout feature/umba-workflow-rebrand
 cp .env.example .env
 
 # Set AP_FRONTEND_URL=https://workflow.umbaconsulting.com

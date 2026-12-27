@@ -21,4 +21,5 @@ brand/
 coverage/
 playwright-report/
 test-results/
+backups/
 .tmp/
