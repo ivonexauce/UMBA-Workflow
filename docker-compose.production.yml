@@ -1,0 +1,90 @@
+# UMBA Workflow — Business Edition (production deployment)
+#
+# Production deployment on a Linux VPS with HTTPS, persistent storage,
+# backups, and access control.
+#
+# Usage:
+#   cp .env.example .env
+#   # Edit .env: set AP_FRONTEND_URL=https://workflow.umbaconsulting.com
+#   #              AP_POSTGRES_PASSWORD, AP_ENCRYPTION_KEY, AP_JWT_SECRET
+#   docker compose -f docker-compose.production.yml up -d
+#
+# Secrets are loaded from .env (gitignored). Never commit .env.
+# Database and Redis ports are NOT exposed to the host or public internet.
+# The app is exposed only through Caddy (HTTPS reverse proxy on the host).
+
+name: umba-workflow
+
+services:
+  app:
+    image: ivonexauceumba/umba-workflow:0.1.0
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:8080:80'
+    env_file: .env
+    environment:
+      - AP_CONTAINER_TYPE=APP
+      - AP_PORT=80
+    volumes:
+      - cache_data:/usr/src/app/cache
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS http://localhost:80/api/v1/health || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+  worker:
+    image: ivonexauceumba/umba-workflow:0.1.0
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      - AP_CONTAINER_TYPE=WORKER
+      - AP_PORT=80
+    stop_grace_period: 705s
+    volumes:
+      - cache_data:/usr/src/app/cache
+
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg16
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${AP_POSTGRES_DATABASE:-umba_workflow}
+      - POSTGRES_USER=${AP_POSTGRES_USERNAME:-umba_workflow}
+      - POSTGRES_PASSWORD=${AP_POSTGRES_PASSWORD:?Set AP_POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
+    name: umba_workflow_postgres_data
+  redis_data:
+    name: umba_workflow_redis_data
+  cache_data:
+    name: umba_workflow_cache

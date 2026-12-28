@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Release Notes — UMBA Workflow</title>
+  <meta name="description" content="UMBA Workflow release notes. Release tags, version history, and Docker image publication status." />
+  <meta name="theme-color" content="#8142E3" />
+  <link rel="preload" as="style" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="UMBA Workflow home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#8142E3" />
+          <path d="M10 10L16 16M22 10L16 16M10 22L16 16M22 22L16 16" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-word">UMBA <span>Workflow</span></div>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="docker.html">Docker</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="releases.html" class="active">Release Notes</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-outline btn-sm">Back to Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <section class="section">
+        <h1>Release Notes</h1>
+        <p>
+          Version history and release status for UMBA Workflow. Release tags are prepared in the
+          GitHub Actions pipeline but <strong>have not been published</strong> to Docker Hub.
+        </p>
+
+        <div class="alert alert-info" style="margin-bottom: 2rem;">
+          <strong>Pre-release state.</strong> No images have been published to
+          <code>ivonexauceumba/umba-workflow</code>. The <code>latest</code>, <code>0.1.0</code>,
+          <code>student</code>, and <code>beta</code> tags do not exist until a corresponding release
+          has passed testing. Build locally from source instead.
+        </div>
+
+        <h2>Planned release tags</h2>
+        <table class="comparison-table">
+          <thead>
+            <tr><th>Tag</th><th>Meaning</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>0.1.0</code></td>
+              <td>First stable release</td>
+              <td><span style="color: var(--text-muted);">Prepared — not published</span></td>
+            </tr>
+            <tr>
+              <td><code>latest</code></td>
+              <td>Latest stable release (only after <code>0.1.0</code> exists)</td>
+              <td><span style="color: var(--text-muted);">Not published</span></td>
+            </tr>
+            <tr>
+              <td><code>student</code></td>
+              <td>Student edition image</td>
+              <td><span style="color: var(--text-muted);">Not published</span></td>
+            </tr>
+            <tr>
+              <td><code>beta</code></td>
+              <td>Pre-release testing image</td>
+              <td><span style="color: var(--text-muted);">Not published</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2>v0.95.0 base (Activepieces Community Edition)</h2>
+        <p>
+          UMBA Workflow is built on Activepieces Community Edition v0.95.0 (MIT Licensed). The
+          rebranding, landing page, documentation, and deployment configuration are contributed by
+          UMBA Consulting Engineers under the MIT License.
+        </p>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li>Visual flow builder with triggers, actions, and step configuration</li>
+          <li>Human approval steps, tables, run history</li>
+          <li>Email (SMTP), HTTP, and built-in Community Edition pieces</li>
+          <li>UMBA-branded UI, landing page, and email templates</li>
+          <li>Docker Compose deployment with named volumes and health checks</li>
+          <li>Telemetry disabled by default (blank PostHog token)</li>
+        </ul>
+
+        <h2>How releases are built</h2>
+        <p>
+          The GitHub Actions pipeline (prepared, not executed) builds AMD64 and ARM64 images, runs
+          linting and type checking, executes unit and integration tests, runs container security
+          scans, and publishes versioned images only after successful checks. Build provenance and
+          SBOM are generated where practical.
+        </p>
+        <div class="command-block">
+          <span class="command-label">Build locally (equivalent)</span>
+          <code>docker compose up -d --build</code>
+        </div>
+
+        <h2>Upstream compatibility</h2>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li>Base image: <code>ghcr.io/activepieces/activepieces:0.95.0</code></li>
+          <li>Enterprise embed SDK fetched at build time from upstream tag 0.95.0 (not committed)</li>
+          <li>Package names <code>@activepieces/*</code> unchanged</li>
+          <li>Upstream MIT License preserved in <code>NOTICE.md</code> and <code>LICENSE</code></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-legal">
+        <p>
+          © <span id="year"></span> UMBA Consulting Engineers. UMBA Workflow is based on Activepieces
+          open-source software (Community Edition, v0.95.0), licensed under the MIT License.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

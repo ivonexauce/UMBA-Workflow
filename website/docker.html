@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Docker Deployment — UMBA Workflow</title>
+  <meta name="description" content="Docker deployment guide for UMBA Workflow. Official Docker Hub repository, pull commands, Compose installation, configuration, persistent storage, backup, and troubleshooting." />
+  <meta name="theme-color" content="#8142E3" />
+  <link rel="preload" as="style" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="UMBA Workflow home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#8142E3" />
+          <path d="M10 10L16 16M22 10L16 16M10 22L16 16M22 22L16 16" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-word">UMBA <span>Workflow</span></div>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="docker.html" class="active">Docker</a></li>
+          <li><a href="student.html">Student Edition</a></li>
+          <li><a href="business.html">Business Edition</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="releases.html">Release Notes</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-outline btn-sm">Back to Home</a>
+        <a href="docker.html" class="btn btn-primary">Copy Pull Command</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <!-- Pre-release badge -->
+      <div class="pre-release-badge" aria-live="polite">
+        <span>●</span> Pre-release — images built locally, not yet published to Docker Hub
+      </div>
+
+      <section class="section">
+        <div class="docker-hero">
+          <h1>Docker Deployment</h1>
+          <p>Deploy UMBA Workflow with Docker Compose. Self-hosted on your infrastructure. No hosted service.</p>
+        </div>
+
+        <h2>Official Docker Hub repository</h2>
+        <p>
+          The official application image is <code>ivonexauceumba/umba-workflow</code> on Docker Hub.
+          Until publication, build the image locally from source using the repository's
+          <code>Dockerfile</code>.
+        </p>
+        <div class="command-block">
+          <span class="command-label">Build locally (current state)</span>
+          <code>docker compose up -d --build</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Pull once published</span>
+          <code>docker pull ivonexauceumba/umba-workflow:0.1.0</code>
+        </div>
+
+        <div class="alert alert-info">
+          <strong>Not yet published.</strong> The <code>latest</code>, <code>0.1.0</code>,
+          <code>student</code>, and <code>beta</code> tags do not exist on Docker Hub until a
+          corresponding release has passed testing. This page will be updated when images are
+          published. Do not attempt to pull a tag that does not exist.
+        </div>
+
+        <h2>Available architectures</h2>
+        <p>
+          The Dockerfile supports both <strong>AMD64</strong> (x86_64) and <strong>ARM64</strong>
+          (Apple Silicon, AWS Graviton). Docker BuildKit builds the correct variant for your host
+          automatically. No separate image selection is required.
+        </div>
+
+        <h2>Docker Compose installation</h2>
+        <div class="command-block">
+          <span class="command-label">Clone and configure</span>
+          <code>git clone https://github.com/ivonexauce/UMBA-Workflow.git<br>cd UMBA-Workflow<br>git checkout feature/umba-workflow-rebrand<br>cp .env.example .env</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Generate secrets</span>
+          <code>openssl rand -hex 16   # AP_ENCRYPTION_KEY<br>openssl rand -hex 32   # AP_JWT_SECRET<br>openssl rand -hex 24   # AP_POSTGRES_PASSWORD</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Start the stack</span>
+          <code>docker compose up -d --build</code>
+        </div>
+        <p>
+          Open <code>http://localhost:8080</code>. The first account you create becomes the workspace
+          owner.
+        </p>
+
+        <h2>Configuration instructions</h2>
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>Purpose</th>
+              <th>Example / Default</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>AP_FRONTEND_URL</code></td>
+              <td>Sign-in redirects, email links, OAuth callbacks, webhook URLs</td>
+              <td><code>http://localhost:8080</code> (local) / <code>https://workflow.umbaconsulting.com</code> (production)</td>
+            </tr>
+            <tr>
+              <td><code>AP_ENCRYPTION_KEY</code></td>
+              <td>Data encryption key (32 hex chars)</td>
+              <td><code>openssl rand -hex 16</code></td>
+            </tr>
+            <tr>
+              <td><code>AP_JWT_SECRET</code></td>
+              <td>JWT signing secret</td>
+              <td><code>openssl rand -hex 32</code></td>
+            </tr>
+            <tr>
+              <td><code>AP_POSTGRES_PASSWORD</code></td>
+              <td>Database password</td>
+              <td><code>openssl rand -hex 24</code> (required)</td>
+            </tr>
+            <tr>
+              <td><code>AP_PORT</code></td>
+              <td>Host publish port (app listens on 80 inside container)</td>
+              <td><code>8080</code></td>
+            </tr>
+            <tr>
+              <td><code>AP_TELEMETRY_ENABLED</code></td>
+              <td>Server-side telemetry fallback</td>
+              <td><code>false</code></td>
+            </tr>
+            <tr>
+              <td><code>AP_POSTHOG_PROJECT_TOKEN</code></td>
+              <td>Browser analytics token; blank disables default upstream PostHog</td>
+              <td>(blank)</td>
+            </tr>
+            <tr>
+              <td><code>AP_EXECUTION_MODE</code></td>
+              <td>Workflow execution mode</td>
+              <td><code>UNSANDBOXED</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <strong>Never reuse secrets between installations.</strong> Generate unique values for
+          every deployment. Do not commit <code>.env</code> to version control.
+        </p>
+
+        <h2>Persistent storage</h2>
+        <p>
+          Named Docker volumes persist data across container recreation and updates:
+        </p>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li><code>umba_workflow_postgres_data</code> — PostgreSQL data</li>
+          <li><code>umba_workflow_redis_data</code> — Redis data (append-only)</li>
+          <li><code>umba_workflow_cache</code> — application cache</li>
+        </ul>
+
+        <h2>Upgrade and backup instructions</h2>
+        <div class="command-block">
+          <span class="command-label">Upgrade</span>
+          <code>git pull<br>docker compose up -d --build</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Backup</span>
+          <code>./scripts/backup.sh</code>
+        </div>
+        <p>Archives are written to <code>backups/</code> with a timestamp. Copy them off-server.</p>
+
+        <h2>Troubleshooting</h2>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li><strong>App not healthy:</strong> Check <code>docker compose logs app</code>. Ensure
+            <code>AP_POSTGRES_PASSWORD</code> and other required secrets are set in <code>.env</code>.</li>
+          <li><strong>Cannot connect to database:</strong> PostgreSQL has no host port — connect only
+            from within the Compose network using <code>postgres:5432</code>.</li>
+          <li><strong>Port already in use:</strong> Change <code>AP_PORT</code> in <code>.env</code> and
+            restart with <code>docker compose up -d</code>.</li>
+          <li><strong>Build fails:</strong> Ensure Docker Desktop / Docker Engine is running and you
+            have ~4 GB free memory.</li>
+          <li><strong>Sign-in redirect fails:</strong> Set <code>AP_FRONTEND_URL</code> to the exact
+            public URL users open in the browser.</li>
+        </ul>
+
+        <div class="cta-band" style="margin-top: 3rem; border-radius: 0;">
+          <h2>Need help?</h2>
+          <p>Review <a href="troubleshooting.html">installation troubleshooting</a> or <a href="docs.html">full documentation</a>.</p>
+          <div class="cta-actions" style="justify-content: flex-start;">
+            <a href="student.html" class="btn btn-white btn-sm">Student Edition</a>
+            <a href="business.html" class="btn btn-white btn-sm">Business Edition</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-legal">
+        <p>
+          © <span id="year"></span> UMBA Consulting Engineers. UMBA Workflow is based on Activepieces
+          open-source software (Community Edition, v0.95.0), licensed under the MIT License.
+        </p>
+        <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">
+          Docker images for <code>ivonexauceumba/umba-workflow</code> are built locally and have not
+          been published to Docker Hub.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

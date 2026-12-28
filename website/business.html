@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Business Edition — UMBA Workflow VPS Deployment</title>
+  <meta name="description" content="Business Edition deployment guide for UMBA Workflow. VPS installation, Docker Compose, HTTPS with Caddy, secure environment, persistent volumes, backups, and access control." />
+  <meta name="theme-color" content="#8142E3" />
+  <link rel="preload" as="style" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="UMBA Workflow home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#8142E3" />
+          <path d="M10 10L16 16M22 10L16 16M10 22L16 16M22 22L16 16" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-word">UMBA <span>Workflow</span></div>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="docker.html">Docker</a></li>
+          <li><a href="student.html">Student Edition</a></li>
+          <li><a href="business.html" class="active">Business Edition</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="security.html">Security</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a href="docker.html" class="btn btn-outline btn-sm">Docker Deployment</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <div class="alert alert-critical" style="margin-bottom: 2rem;">
+        <strong>Production readiness.</strong> UMBA Workflow runs in
+        <code>AP_EXECUTION_MODE=UNSANDBOXED</code> — workflow code execution is NOT sandboxed. Do
+        not expose this instance as a public multi-tenant service until workflow execution
+        isolation, authentication, authorization, and registration controls have been reviewed. See
+        <a href="security.html">Security</a>.
+      </div>
+
+      <section class="section">
+        <h1>Business Edition — VPS Self-Hosting</h1>
+        <p>
+          Deploy UMBA Workflow on your own Linux VPS with HTTPS, persistent storage, backups, and
+          access control. You own your data and your infrastructure.
+        </p>
+
+        <h2>Before you start</h2>
+        <div class="prereq-grid">
+          <div class="prereq-card">
+            <div class="prereq-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
+            <h4>Linux VPS</h4>
+            <p>Docker Engine and Docker Compose v2, ~4 GB free memory.</p>
+          </div>
+          <div class="prereq-card">
+            <div class="prereq-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-9-9 9 9 0 0 1 9-9 9 9 0 0 1 9 9z"/><path d="M22 12h-4"/><path d="M12 18v-6"/></svg>
+            </div>
+            <h4>Domain</h4>
+            <p>Pointed at the VPS (e.g. <code>workflow.umbaconsulting.com</code>).</p>
+          </div>
+          <div class="prereq-card">
+            <div class="prereq-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><path d="M21 10v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <h4>Ports 80 &amp; 443</h4>
+            <p>Open for HTTP/HTTPS traffic.</p>
+          </div>
+        </div>
+
+        <h2>Step 1 — Clone and configure</h2>
+        <div class="command-block">
+          <span class="command-label">Terminal</span>
+          <code>git clone https://github.com/ivonexauce/UMBA-Workflow.git<br>cd UMBA-Workflow<br>git checkout feature/umba-workflow-rebrand<br>cp .env.example .env</code>
+        </div>
+
+        <h2>Step 2 — Generate secrets</h2>
+        <div class="command-block">
+          <span class="command-label">Terminal</span>
+          <code>openssl rand -hex 16   # AP_ENCRYPTION_KEY<br>openssl rand -hex 32   # AP_JWT_SECRET<br>openssl rand -hex 24   # AP_POSTGRES_PASSWORD</code>
+        </div>
+        <p>
+          Edit <code>.env</code> and set:
+        </p>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li><strong><code>AP_FRONTEND_URL=https://workflow.umbaconsulting.com</code></strong> — required. Used for sign-in redirects, email links, OAuth callbacks, form/public URLs and webhook URLs.</li>
+          <li><strong><code>AP_POSTGRES_PASSWORD</code></strong> — strong database password.</li>
+          <li><strong><code>AP_ENCRYPTION_KEY</code></strong> — 32 hex characters.</li>
+          <li><strong><code>AP_JWT_SECRET</strong></strong> — JWT signing secret.</li>
+          <li><strong><code>AP_PORT=8080</code></strong> — host publish port; app listens on port 80 inside the container.</li>
+        </ul>
+        <div class="alert alert-warning">
+          <strong>Do not reuse secrets between installations.</strong> Generate unique encryption
+          keys, JWT secrets, and database passwords for every deployment. Never commit <code>.env</code>.
+        </div>
+
+        <h2>Step 3 — Start the stack</h2>
+        <div class="command-block">
+          <span class="command-label">Terminal</span>
+          <code>docker compose -f docker-compose.production.yml up -d</code>
+        </div>
+        <p>
+          The app container is published on <code>127.0.0.1:8080:80</code> — localhost only. PostgreSQL
+          and Redis have no host ports and are not publicly exposed.
+        </p>
+
+        <h2>Step 4 — Put HTTPS in front (Caddy)</h2>
+        <div class="command-block">
+          <span class="command-label">/etc/caddy/Caddyfile</span>
+          <code>workflow.umbaconsulting.com {<br>    encode gzip zstd<br>    reverse_proxy 127.0.0.1:8080<br>}</code>
+        </div>
+        <p>
+          Run Caddy on the host (outside Compose) or as a separate Compose service. Caddy handles
+          automatic HTTPS certificates and terminates TLS before proxying to the app container.
+        </p>
+
+        <h2>Step 5 — Owner setup</h2>
+        <p>
+          The first account created on a fresh instance becomes the workspace owner. Complete sign-up
+          yourself at <code>https://workflow.umbaconsulting.com/sign-up</code> before exposing the
+          instance to users. After creating the owner account, go to Platform settings → General →
+          Registration and set registration to "invite only" or disable public sign-up.
+        </p>
+
+        <h2>Persistent volumes</h2>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li><code>umba_workflow_postgres_data</code> — PostgreSQL data</li>
+          <li><code>umba_workflow_redis_data</code> — Redis data (append-only)</li>
+          <li><code>umba_workflow_cache</code> — application cache</li>
+        </ul>
+        <p>Containers can be recreated without losing workflows or connections.</p>
+
+        <h2>Backups and restoration</h2>
+        <div class="command-block">
+          <span class="command-label">Backup</span>
+          <code>./scripts/backup.sh</code>
+        </div>
+        <p>Archives are written to <code>backups/</code>. Copy them off the server.</p>
+
+        <h2>Upgrades and rollback</h2>
+        <div class="command-block">
+          <span class="command-label">Upgrade</span>
+          <code>git pull<br>docker compose -f docker-compose.production.yml up -d</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Rollback</span>
+          <code>git checkout &lt;previous-commit&gt;<br>docker compose -f docker-compose.production.yml up -d</code>
+        </div>
+
+        <h2>Monitoring and health checks</h2>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li><code>docker compose -f docker-compose.production.yml ps</code> — service status</li>
+          <li><code>docker compose -f docker-compose.production.yml logs -f app</code> — application logs</li>
+          <li>Health endpoint: <code>http://127.0.0.1:8080/api/v1/health</code> (localhost only)</li>
+        </ul>
+
+        <div class="cta-band" style="margin-top: 3rem; border-radius: 0;">
+          <h2>Documentation</h2>
+          <p>Full deployment steps, backup/restore walkthrough, and security review.</p>
+          <div class="cta-actions" style="justify-content: flex-start;">
+            <a href="docs.html" class="btn btn-white">Full Documentation</a>
+            <a href="security.html" class="btn btn-white">Security Review</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-legal">
+        <p>
+          © <span id="year"></span> UMBA Consulting Engineers. UMBA Workflow is based on Activepieces
+          open-source software (Community Edition, v0.95.0), licensed under the MIT License.
+        </p>
+        <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">
+          Self-hosted software only. No hosted UMBA Workflow service. Not a public multi-tenant
+          service until execution isolation is verified.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

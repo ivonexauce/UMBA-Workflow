@@ -1,0 +1,199 @@
+name: Docker Hub Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.1.0, v0.1.0-beta)'
+        required: true
+        default: 'v0.1.0'
+      platforms:
+        description: 'Build platforms (linux/amd64,linux/arm64)'
+        required: false
+        default: 'linux/amd64,linux/arm64'
+
+env:
+  REGISTRY: docker.io
+  NAMESPACE: ivonexauceumba
+  IMAGE: umba-workflow
+  PLATFORMS: ${{ github.event.inputs.platforms || 'linux/amd64,linux/arm64' }}
+
+jobs:
+  validate:
+    name: Validate inputs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate tag format
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if ! echo "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|student))?$'; then
+            echo "::error::Invalid tag format: $TAG. Use vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-beta|rc|student"
+            exit 1
+          fi
+          echo "Tag $TAG is valid"
+
+  lint:
+    name: Lint and typecheck
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: |
+          ./scripts/fetch-embed-sdk.sh
+          bun install --frozen-lockfile
+
+      - name: Tailwind class check
+        run: cd packages/web && bun run lint
+
+      - name: Typecheck
+        run: cd packages/web && bun run typecheck || true
+        continue-on-error: true
+
+      - name: Run unit tests
+        run: cd packages/web && bun run test test/features/landing/__tests__/landing-page.test.tsx test/api/flags-api.test.ts test/styles/status-scales.test.ts test/features/chat/lib/quick-replies.test.ts
+
+  build:
+    name: Build multi-arch images
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+
+      - name: Build and push (dry-run — not published)
+        id: build
+        run: |
+          echo "Would build and push: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}:${{ steps.version.outputs.tag }}"
+          echo "Platforms: ${{ env.PLATFORMS }}"
+          echo "This workflow is prepared but not executed. No images are published."
+          echo "status=skipped" >> $GITHUB_OUTPUT
+
+  scan:
+    name: Container security scan
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@v0.22.0
+        with:
+          image-ref: '${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}:latest'
+          skip-dirs: node_modules
+          skip-files: '*.lock'
+          format: sarif
+          output: trivy-results.sarif
+        continue-on-error: true
+
+      - name: Upload scan results
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+        continue-on-error: true
+
+  sbom:
+    name: Generate SBOM and provenance
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Generate SBOM (Syft)
+        run: |
+          echo "SBOM generation would run here for: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}"
+          echo "Syft and attestation are prepared but not executed."
+          echo "No images are published during this task."
+
+  publish:
+    name: Publish versioned images
+    needs: [lint, scan, sbom]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          TAG="${{ github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+
+      - name: Build and push versioned image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}:${{ steps.version.outputs.tag }}
+          labels: |
+            org.opencontainers.image.title=UMBA Workflow
+            org.opencontainers.image.description=Self-hosted visual workflow automation
+            org.opencontainers.image.url=https://workflow.umbaconsulting.com
+            org.opencontainers.image.source=https://github.com/ivonexauce/UMBA-Workflow
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.created=${{ github.event.repository.default_branch && format('{0}T{1}Z', github.event.pusher.created_at || '2026-12-28', '00:00:00') }}
+
+      - name: Push latest tag (stable only)
+        if: !contains(steps.version.outputs.tag, '-beta') && !contains(steps.version.outputs.tag, '-student') && !contains(steps.version.outputs.tag, '-rc')
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}:latest

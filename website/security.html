@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Security — UMBA Workflow</title>
+  <meta name="description" content="UMBA Workflow security review: execution mode, registration controls, secrets handling, network exposure, and unresolved limitations." />
+  <meta name="theme-color" content="#8142E3" />
+  <link rel="preload" as="style" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="UMBA Workflow home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#8142E3" />
+          <path d="M10 10L16 16M22 10L16 16M10 22L16 16M22 22L16 16" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-word">UMBA <span>Workflow</span></div>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="docker.html">Docker</a></li>
+          <li><a href="security.html" class="active">Security</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-outline btn-sm">Back to Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <section class="section">
+        <h1>Security Review</h1>
+        <p>
+          Security posture of UMBA Workflow. Read this before exposing the instance to users or the
+          public internet.
+        </p>
+
+        <div class="alert alert-critical" style="margin-bottom: 2rem;">
+          <strong>Execution isolation is NOT implemented.</strong>
+          <code>AP_EXECUTION_MODE=UNSANDBOXED</code> — workflow code execution runs without sandboxing.
+          Untrusted workflows can execute arbitrary code. Do not expose this platform as a public
+          multi-tenant service until workflow execution isolation, authentication, authorization,
+          and registration controls have been reviewed.
+        </div>
+
+        <h2>What is secure by default</h2>
+        <table class="comparison-table">
+          <thead>
+            <tr><th>Control</th><th>Status</th><th>Details</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Default admin credentials</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">None</span></td>
+              <td>First account created becomes workspace owner. No default username/password.</td>
+            </tr>
+            <tr>
+              <td>First-owner bootstrap</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">Documented</span></td>
+              <td>Create the owner account immediately after deploy, before public exposure.</td>
+            </tr>
+            <tr>
+              <td>Secrets in source control</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">None</span></td>
+              <td><code>.env</code> is gitignored. <code>.env.example</code> contains placeholders only.</td>
+            </tr>
+            <tr>
+              <td>Database exposure</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">Private</span></td>
+              <td>PostgreSQL has no host port mapping. Internal Compose network only.</td>
+            </tr>
+            <tr>
+              <td>Redis exposure</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">Private</span></td>
+              <td>Redis has no host port mapping. Internal Compose network only.</td>
+            </tr>
+            <tr>
+              <td>App exposure</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">Localhost only</span></td>
+              <td>Bound to <code>127.0.0.1:${AP_PORT}</code>. Not publicly reachable directly.</td>
+            </tr>
+            <tr>
+              <td>HTTPS termination</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">At Caddy</span></td>
+              <td>Caddy reverse proxy handles TLS, proxies to localhost:8080.</td>
+            </tr>
+            <tr>
+              <td>Telemetry</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">Disabled</span></td>
+              <td><code>AP_POSTHOG_PROJECT_TOKEN</code> blank; <code>AP_TELEMETRY_ENABLED=false</code>.</td>
+            </tr>
+            <tr>
+              <td>Secrets in logs</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">None known</span></td>
+              <td>No intentional secret logging identified.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2>Registration and access control</h2>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li>There is <strong>no configuration flag</strong> to disable public registration before the first account exists.</li>
+          <li>The first account is intentionally unconstrained so you can bootstrap.</li>
+          <li>After creating the owner account, go to Platform settings → General → Registration and set registration to "invite only" or disable public sign-up.</li>
+          <li>Invite teammates through the platform admin members page instead of open registration.</li>
+        </ul>
+
+        <h2>Unresolved limitations</h2>
+        <div class="edition-grid">
+          <div class="edition-card" style="border-left: 3px solid #EF4444;">
+            <h3>Unsandboxed execution</h3>
+            <p>
+              <code>AP_EXECUTION_MODE=UNSANDBOXED</code> means workflow code is not isolated. Do not
+              run untrusted workflows or expose the platform publicly until sandboxing is implemented
+              and verified.
+            </p>
+          </div>
+          <div class="edition-card" style="border-left: 3px solid #EF4444;">
+            <h3>No pre-first-account registration lock</td>
+            <p>
+              Before the first account is created, anyone who can reach the sign-up page can become
+              the owner. Complete sign-up immediately after deploy.
+            </p>
+          </div>
+          <div class="edition-card" style="border-left: 3px solid #EF4444;">
+            <h3>Container runs as root</h3>
+            <p>
+              The Dockerfile runtime stage has no <code>USER</code> directive and runs as the upstream
+              image default (root). Non-root execution should be added where compatible with upstream.
+            </p>
+          </div>
+          <div class="edition-card" style="border-left: 3px solid #EF4444;">
+            <h3>No image vulnerability scanning</td>
+            <p>
+              Container security scanning is prepared in the GitHub Actions pipeline but not yet
+              executed. Images have not been published to Docker Hub.
+            </p>
+          </div>
+        </div>
+
+        <h2>Safe configuration checklist</h2>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li>Generate unique <code>AP_ENCRYPTION_KEY</code>, <code>AP_JWT_SECRET</code>, and <code>AP_POSTGRES_PASSWORD</code> per installation.</li>
+          <li>Never commit <code>.env</code> or share secrets between installations.</li>
+          <li>Set <code>AP_FRONTEND_URL</code> to the exact public URL users visit.</li>
+          <li>Keep <code>AP_POSTHOG_PROJECT_TOKEN</code> blank unless you explicitly opt in to telemetry.</li>
+          <li>Run Caddy (or equivalent) for HTTPS termination in production.</li>
+          <li>Do not expose PostgreSQL (5432) or Redis (6379) ports to the host or public internet.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-legal">
+        <p>
+          © <span id="year"></span> UMBA Consulting Engineers. UMBA Workflow is based on Activepieces
+          open-source software (Community Edition, v0.95.0), licensed under the MIT License.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

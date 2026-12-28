@@ -1,0 +1,94 @@
+# UMBA Workflow — Student Edition (local testing)
+#
+# Simple local testing deployment for students and evaluation.
+# All services run on localhost. Database and Redis are NOT exposed
+# to the public internet. Bound to 127.0.0.1 only.
+#
+# Usage:
+#   cp .env.example .env
+#   # Edit .env: set AP_POSTGRES_PASSWORD, AP_ENCRYPTION_KEY, AP_JWT_SECRET
+#   docker compose -f docker-compose.student.yml up -d
+#
+# Reset test data:
+#   docker compose -f docker-compose.student.yml down -v
+#   docker compose -f docker-compose.student.yml up -d
+#
+# NOT for production use. Isolated testing environment only.
+
+name: umba-workflow-student
+
+services:
+  app:
+    build:
+      context: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:8080:80'
+    env_file: .env
+    environment:
+      - AP_CONTAINER_TYPE=APP
+      - AP_PORT=80
+    volumes:
+      - cache_data:/usr/src/app/cache
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS http://localhost:80/api/v1/health || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+  worker:
+    build:
+      context: .
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      - AP_CONTAINER_TYPE=WORKER
+      - AP_PORT=80
+    stop_grace_period: 705s
+    volumes:
+      - cache_data:/usr/src/app/cache
+
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg16
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${AP_POSTGRES_DATABASE:-umba_workflow}
+      - POSTGRES_USER=${AP_POSTGRES_USERNAME:-umba_workflow}
+      - POSTGRES_PASSWORD=${AP_POSTGRES_PASSWORD:?Set AP_POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
+    name: umba_workflow_student_postgres_data
+  redis_data:
+    name: umba_workflow_student_redis_data
+  cache_data:
+    name: umba_workflow_student_cache

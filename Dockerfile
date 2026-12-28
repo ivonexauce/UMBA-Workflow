@@ -1,8 +1,21 @@
 # Builds the UMBA Workflow web bundle and overlays it onto the pinned
 # Activepieces 0.95.0 runtime image. The runtime image is used unmodified apart
 # from the static web bundle and the branded email templates; see NOTICE.md.
+#
+# Multi-arch: AMD64 (x86_64) and ARM64 (aarch64) are supported. Docker
+# BuildKit selects the correct Bun asset for the host architecture.
+#
+# Runtime: runs as the non-root `node` user (uid 1000) where compatible with
+# the upstream image. The cache directory is created and chowned to `node`
+# so the worker and app can write to it. The upstream `tini` entrypoint and
+# `docker-entrypoint.sh` are preserved for correct signal handling and
+# APP/WORKER mode selection via AP_CONTAINER_TYPE.
 
 ARG AP_BASE_IMAGE=ghcr.io/activepieces/activepieces:0.95.0
+
+# ---------------------------------------------------------------------------
+# Stage 1: Web bundle build
+# ---------------------------------------------------------------------------
 
 FROM node:24-bookworm-slim AS web-build
 
@@ -39,6 +52,7 @@ RUN set -eux; \
 WORKDIR /src
 
 # Fetch the non-committed embed SDK before installing workspace dependencies.
+# The SDK is not committed to this repository; see NOTICE.md for license terms.
 COPY scripts/fetch-embed-sdk.sh scripts/fetch-embed-sdk.sh
 RUN chmod +x scripts/fetch-embed-sdk.sh && ./scripts/fetch-embed-sdk.sh
 
@@ -53,6 +67,10 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 
 RUN cd packages/web && bun run build
 
+# ---------------------------------------------------------------------------
+# Stage 2: Production runtime
+# ---------------------------------------------------------------------------
+
 FROM ${AP_BASE_IMAGE}
 
 WORKDIR /usr/src/app
@@ -62,3 +80,20 @@ WORKDIR /usr/src/app
 RUN rm -rf /usr/src/app/dist/packages/web
 COPY --from=web-build /src/dist/packages/web /usr/src/app/dist/packages/web
 COPY deploy/emails/ /usr/src/app/packages/server/api/src/assets/emails/
+
+# Create the cache directory and chown it to the non-root `node` user so the
+# app and worker can write to it when the container runs as `node`.
+RUN mkdir -p /usr/src/app/cache && chown -R node:node /usr/src/app/cache
+
+# Health check: the app serves /api/v1/health on port 80.
+HEALTHCHECK --interval=15s --timeout=5s --retries=10 --start-period=90s \
+  CMD curl -fsS http://localhost:80/api/v1/health || exit 1
+
+# Run as the non-root `node` user (uid 1000). The upstream image provides
+# this user. tini (the upstream entrypoint) handles signal forwarding and
+# graceful shutdown; docker-entrypoint.sh handles AP_CONTAINER_TYPE.
+USER node
+
+# The upstream image entrypoint is `tini -- ./docker-entrypoint.sh`, which
+# selects APP or WORKER mode based on AP_CONTAINER_TYPE. No CMD override is
+# needed; the entrypoint starts the appropriate process.

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Edition — UMBA Workflow Local Installation</title>
+  <meta name="description" content="Guided local installation of UMBA Workflow for students. Docker Desktop setup, environment configuration, start the application, and reset test data safely." />
+  <meta name="theme-color" content="#8142E3" />
+  <link rel="preload" as="style" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="UMBA Workflow home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#8142E3" />
+          <path d="M10 10L16 16M22 10L16 16M10 22L16 16M22 22L16 16" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-word">UMBA <span>Workflow</span></div>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="docker.html">Docker</a></li>
+          <li><a href="student.html" class="active">Student Edition</a></li>
+          <li><a href="business.html">Business Edition</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a href="docker.html" class="btn btn-outline btn-sm">Docker Deployment</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <div class="alert alert-warning" style="margin-bottom: 2rem;">
+        <strong>Testing environment.</strong> This is a local testing installation for students and
+        evaluation. It is isolated and clearly marked as non-production. Do not use for real data or
+        expose it to the public internet.
+      </div>
+
+      <section class="section">
+        <h1>Student Edition — Local Installation</h1>
+        <p>
+          Get UMBA Workflow running on your own machine in a few minutes. All services run locally
+          in Docker containers bound to <code>127.0.0.1</code> only.
+        </p>
+
+        <h2>Requirements</h2>
+        <div class="prereq-grid">
+          <div class="prereq-card">
+            <div class="prereq-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 1 0 10 10 10 10 0 0 0-10-10z"/><path d="M12 12m-3 0l3 3 3-3"/></svg>
+            </div>
+            <h4>Docker Desktop</h4>
+            <p>Docker Desktop (Mac/Windows) or Docker Engine with Docker Compose v2 (Linux).</p>
+          </div>
+          <div class="prereq-card">
+            <div class="prereq-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13z"/><polyline points="10,13 16,13 16,7 10,7"/></svg>
+            </div>
+            <h4>Git</h4>
+            <p>To clone the repository.</p>
+          </div>
+          <div class="prereq-card">
+            <div class="prereq-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+            </div>
+            <h4>Memory</h4>
+            <p>~4 GB free memory for the containers.</p>
+          </div>
+        </div>
+
+        <h2>Step 1 — Clone the repository</h2>
+        <div class="command-block">
+          <span class="command-label">Terminal</span>
+          <code>git clone https://github.com/ivonexauce/UMBA-Workflow.git<br>cd UMBA-Workflow<br>git checkout feature/umba-workflow-rebrand</code>
+        </div>
+
+        <h2>Step 2 — Create environment configuration</h2>
+        <div class="command-block">
+          <span class="command-label">Terminal</span>
+          <code>cp .env.example .env</code>
+        </div>
+        <p>
+          Open <code>.env</code> in a text editor. Generate and set the required secrets:
+        </p>
+        <div class="command-block">
+          <span class="command-label">Generate secrets</span>
+          <code>openssl rand -hex 16   # AP_ENCRYPTION_KEY<br>openssl rand -hex 32   # AP_JWT_SECRET<br>openssl rand -hex 24   # AP_POSTGRES_PASSWORD</code>
+        </div>
+        <div class="alert alert-info">
+          For student testing, you can keep <code>AP_FRONTEND_URL=http://localhost:8080</code> and
+          <code>AP_PORT=8080</code> as-is. No SMTP is needed unless you want email features.
+        </div>
+
+        <h2>Step 3 — Start the application</h2>
+        <div class="command-block">
+          <span class="command-label">Terminal</span>
+          <code>docker compose -f docker-compose.student.yml up -d</code>
+        </div>
+        <p>
+          Wait for all containers to become healthy (typically under a minute), then open your
+          browser:
+        </p>
+        <div class="command-block">
+          <span class="command-label">Browser</span>
+          <code>http://localhost:8080</code>
+        </div>
+        <p>
+          The first account you create becomes the workspace owner. Sign up and begin building
+          workflows in the visual editor.
+        </p>
+
+        <h2>Step 4 — Stop and remove safely</h2>
+        <div class="command-block">
+          <span class="command-label">Stop (keeps data)</span>
+          <code>docker compose -f docker-compose.student.yml down</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Stop and delete data (reset)</span>
+          <code>docker compose -f docker-compose.student.yml down -v</code>
+        </div>
+        <p>
+          <code>down</code> stops containers but keeps named volumes (your workflows and data).
+          <code>down -v</code> also deletes the data volumes for a completely clean start.
+        </div>
+
+        <h2>Reset local test data</h2>
+        <div class="command-block">
+          <span class="command-label">Full reset</span>
+          <code>docker compose -f docker-compose.student.yml down -v<br>docker compose -f docker-compose.student.yml up -d</code>
+        </div>
+        <p>This gives you a fresh UMBA Workflow instance with no workflows or users.</p>
+
+        <h2>What is included</h2>
+        <table class="comparison-table">
+          <thead>
+            <tr><th>Service</th><th>Role</th><th>Exposed to host</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>app</td>
+              <td>UMBA Workflow API + UI</td>
+              <td><code>127.0.0.1:8080</code> only</td>
+            </tr>
+            <tr>
+              <td>worker</td>
+              <td>Flow execution worker</td>
+              <td>Not exposed (internal)</td>
+            </tr>
+            <tr>
+              <td>postgres</td>
+              <td>Database (pgvector)</td>
+              <td>Not exposed (internal)</td>
+            </tr>
+            <tr>
+              <td>redis</td>
+              <td>Cache + queue</td>
+              <td>Not exposed (internal)</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Database and Redis ports are intentionally not exposed to your host or the public
+          internet. They are reachable only from within the Docker Compose network.
+        </p>
+
+        <div class="cta-band" style="margin-top: 3rem; border-radius: 0;">
+          <h2>Ready for production?</h2>
+          <p>Move to the Business Edition for VPS deployment with HTTPS, persistent volumes, backups, and access control.</p>
+          <a href="business.html" class="btn btn-white">Business Deployment Guide</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-legal">
+        <p>
+          © <span id="year"></span> UMBA Consulting Engineers. UMBA Workflow is based on Activepieces
+          open-source software (Community Edition, v0.95.0), licensed under the MIT License.
+        </p>
+        <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">
+          Student Edition installations are local testing environments only. Not for production use.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

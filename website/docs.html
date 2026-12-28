@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Documentation — UMBA Workflow</title>
+  <meta name="description" content="UMBA Workflow documentation: Docker deployment, student installation, production deployment, backup and restore, security, and local testing." />
+  <meta name="theme-color" content="#8142E3" />
+  <link rel="preload" as="style" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="UMBA Workflow home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#8142E3" />
+          <path d="M10 10L16 16M22 10L16 16M10 22L16 16M22 22L16 16" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-word">UMBA <span>Workflow</span></div>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="docker.html">Docker</a></li>
+          <li><a href="student.html">Student Edition</a></li>
+          <li><a href="business.html">Business Edition</a></li>
+          <li><a href="docs.html" class="active">Documentation</a></li>
+          <li><a href="releases.html">Release Notes</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-outline btn-sm">Back to Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <section class="section">
+        <h1>Documentation</h1>
+        <p>
+          Guides for installing, deploying, securing, and maintaining UMBA Workflow. All commands are
+          copyable and tested against the <code>feature/umba-workflow-rebrand</code> branch.
+        </p>
+
+        <div class="edition-grid">
+          <div class="edition-card">
+            <div class="edition-tag">Getting Started</div>
+            <h3>Docker Overview</h3>
+            <p>
+              Multi-stage Dockerfile, Compose configurations, image architecture, and distribution
+              notes. Read this first for a high-level understanding.
+            </p>
+            <a href="docs/DOCKER.md" class="btn btn-outline btn-sm" style="width: 100%;">Read DOCKER.md</a>
+          </div>
+          <div class="edition-card">
+            <div class="edition-tag">Student Edition</div>
+            <h3>Local Installation</h3>
+            <p>
+              Step-by-step guided installation for students: requirements, Docker Desktop, environment
+              configuration, start, stop, and data reset.
+            </p>
+            <a href="docs/STUDENT_INSTALLATION.md" class="btn btn-outline btn-sm" style="width: 100%;">Read STUDENT_INSTALLATION.md</a>
+          </div>
+          <div class="edition-card">
+            <div class="edition-tag">Business Edition</div>
+            <h3>Production Deployment</h3>
+            <p>
+              VPS deployment, Docker Compose, HTTPS with Caddy, secure environment, persistent
+              volumes, backups, and restoration.
+            </p>
+            <a href="docs/PRODUCTION_DEPLOYMENT.md" class="btn btn-outline btn-sm" style="width: 100%;">Read PRODUCTION_DEPLOYMENT.md</a>
+          </div>
+          <div class="edition-card">
+            <div class="edition-tag">Release</div>
+            <h3>Docker Hub Release</h3>
+            <p>
+              Release tags, build pipeline, provenance, SBOM, and publication process (prepared, not
+              yet executed).
+            </p>
+            <a href="docs/DOCKER_HUB_RELEASE.md" class="btn btn-outline btn-sm" style="width: 100%;">Read DOCKER_HUB_RELEASE.md</a>
+          </div>
+          <div class="edition-card">
+            <div class="edition-tag">Security</div>
+            <h3>Security Review</h3>
+            <p>
+              Execution mode, registration controls, secrets handling, network exposure, and
+              unresolved limitations.
+            </p>
+            <a href="docs/SECURITY.md" class="btn btn-outline btn-sm" style="width: 100%;">Read SECURITY.md</a>
+          </div>
+          <div class="edition-card">
+            <div class="edition-tag">Operations</div>
+            <h3>Backup and Restore</h3>
+            <p>
+              Database dumps, named volume archives, isolated-instance restore testing, and rollback
+              procedures.
+            </p>
+            <a href="docs/BACKUP_AND_RESTORE.md" class="btn btn-outline btn-sm" style="width: 100%;">Read BACKUP_AND_RESTORE.md</a>
+          </div>
+          <div class="edition-card">
+            <div class="edition-tag">Local Testing</div>
+            <h3>Local Test Report</h3>
+            <p>
+              Results of local builds, container startup, health checks, workflow execution, and
+              backup/restore verification on Apple Silicon M2.
+            </p>
+            <a href="docs/LOCAL_TESTING.md" class="btn btn-outline btn-sm" style="width: 100%;">Read LOCAL_TESTING.md</a>
+          </div>
+        </div>
+
+        <h2>Quick reference</h2>
+        <table class="comparison-table">
+          <thead>
+            <tr><th>Task</th><th>Command</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Clone repository</td>
+              <td><code>git clone https://github.com/ivonexauce/UMBA-Workflow.git</code></td>
+            </tr>
+            <tr>
+              <td>Switch to feature branch</td>
+              <td><code>git checkout feature/umba-workflow-rebrand</code></td>
+            </tr>
+            <tr>
+              <td>Create env config</td>
+              <td><code>cp .env.example .env</code></td>
+            </tr>
+            <tr>
+              <td>Start stack (local build)</td>
+              <td><code>docker compose up -d --build</code></td>
+            </tr>
+            <tr>
+              <td>Check service health</td>
+              <td><code>docker compose ps</code></td>
+            </tr>
+            <tr>
+              <td>View logs</td>
+              <td><code>docker compose logs -f app</code></td>
+            </tr>
+            <tr>
+              <td>Stop stack (keep data)</td>
+              <td><code>docker compose down</code></td>
+            </tr>
+            <tr>
+              <td>Stop and delete data</td>
+              <td><code>docker compose down -v</code></td>
+            </tr>
+            <tr>
+              <td>Backup</td>
+              <td><code>./scripts/backup.sh</code></td>
+            </tr>
+            <tr>
+              <td>Health endpoint</td>
+              <td><code>curl http://127.0.0.1:8080/api/v1/health</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-legal">
+        <p>
+          © <span id="year"></span> UMBA Consulting Engineers. UMBA Workflow is based on Activepieces
+          open-source software (Community Edition, v0.95.0), licensed under the MIT License.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

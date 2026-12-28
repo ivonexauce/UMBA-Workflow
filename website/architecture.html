@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Architecture — UMBA Workflow</title>
+  <meta name="description" content="UMBA Workflow architecture: application and worker containers, PostgreSQL with pgvector, Redis, Caddy reverse proxy, internal networking, and data flow." />
+  <meta name="theme-color" content="#8142E3" />
+  <link rel="preload" as="style" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="UMBA Workflow home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#8142E3" />
+          <path d="M10 10L16 16M22 10L16 16M10 22L16 16M22 22L16 16" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-word">UMBA <span>Workflow</span></div>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="docker.html">Docker</a></li>
+          <li><a href="architecture.html" class="active">Architecture</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-outline btn-sm">Back to Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <section class="section">
+        <h1>Architecture</h1>
+        <p>
+          UMBA Workflow runs entirely on your infrastructure. The application and worker share one
+          container image; PostgreSQL (with pgvector), Redis, and the app cache run as separate
+          services. No database or Redis ports are exposed to the public internet.
+        </p>
+
+        <div class="section-header" style="margin-top: 3rem;">
+          <span class="eyebrow">Service diagram</span>
+          <h2 class="section-title">Container architecture</h2>
+        </div>
+
+        <div class="edition-card" style="margin-top: 2rem;">
+          <table class="comparison-table">
+            <thead>
+              <tr><th>Service</th><th>Image</th><th>Role</th><th>Host port</th><th>Persistent volume</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>app</strong></td>
+                <td><code>umba-workflow:local</code> (built from source)</td>
+                <td>API server + web UI + landing page</td>
+                <td><code>127.0.0.1:${AP_PORT:-8080}:80</code> (localhost only)</td>
+                <td><code>umba_workflow_cache</code></td>
+              </tr>
+              <tr>
+                <td><strong>worker</strong></td>
+                <td><code>umba-workflow:local</code> (same image)</td>
+                <td>Flow execution worker</td>
+                <td>None (internal network)</td>
+                <td><code>umba_workflow_cache</code></td>
+              </tr>
+              <tr>
+                <td><strong>postgres</strong></td>
+                <td><code>pgvector/pgvector:0.8.0-pg16</code></td>
+                <td>Database with vector extension</td>
+                <td>None (internal network)</td>
+                <td><code>umba_workflow_postgres_data</code></td>
+              </tr>
+              <tr>
+                <td><strong>redis</strong></td>
+                <td><code>redis:7.4-alpine</code></td>
+                <td>Cache + queue (append-only)</td>
+                <td>None (internal network)</td>
+                <td><code>umba_workflow_redis_data</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="section-header" style="margin-top: 3rem;">
+          <span class="eyebrow">Data flow</span>
+          <h2 class="section-title">How a workflow runs</h2>
+        </div>
+        <ol style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li>User creates a flow in the visual editor (served by the <strong>app</strong> container).</li>
+          <li>Flow definition is stored in <strong>PostgreSQL</strong>.</li>
+          <li>When triggered (schedule, webhook, form, or manual), the <strong>worker</strong> picks up the run.</li>
+          <li>Worker executes steps, reading/writing data in PostgreSQL and caching in <strong>Redis</strong>.</li>
+          <li>Run history and step inputs/outputs are stored in PostgreSQL for inspection and retry.</li>
+          <li>Email and HTTP calls go out from the app/worker via SMTP or external services.</li>
+        </ol>
+
+        <div class="section-header" style="margin-top: 3rem;">
+          <span class="eyebrow">Network security</span>
+          <h2 class="section-title">Exposure boundaries</h2>
+        </div>
+        <div class="features-grid" style="margin-top: 1.5rem;">
+          <div class="feature-card">
+            <h3>App: localhost only</h3>
+            <p>Bound to <code>127.0.0.1</code> via Compose port mapping. Not reachable from the public internet directly.</p>
+          </div>
+          <div class="feature-card">
+            <h3>PostgreSQL: internal only</h3>
+            <p>No host port mapping. Reachable only from app/worker containers on the Compose network.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Redis: internal only</h3>
+            <p>No host port mapping. Reachable only from app/worker containers on the Compose network.</p>
+          </div>
+          <div class="feature-card">
+            <h3>HTTPS at Caddy</h3>
+            <p>Caddy terminates TLS on the host and proxies to <code>127.0.0.1:8080</code>. TLS is not terminated inside the app container.</p>
+          </div>
+        </div>
+
+        <div class="section-header" style="margin-top: 3rem;">
+          <span class="eyebrow">Upstream base</span>
+          <h2 class="section-title">Activepieces integration</h2>
+        </div>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li>Base image: <code>ghcr.io/activepieces/activepieces:0.95.0</code> (unchanged runtime)</li>
+          <li>Web bundle replaced with UMBA-branded build at build time</li>
+          <li>Email templates replaced with UMBA-branded versions</li>
+          <li>Enterprise embed SDK fetched at build time from upstream tag 0.95.0 (not committed)</li>
+          <li>Package names <code>@activepieces/*</code> preserved</li>
+          <li>Upstream MIT License preserved in <code>NOTICE.md</code> and <code>LICENSE</code></li>
+        </ul>
+
+        <div class="alert alert-info" style="margin-top: 2rem;">
+          <strong>Execution mode:</strong> <code>AP_EXECUTION_MODE=UNSANDBOXED</code>. Workflow code
+          execution is NOT sandboxed. Do not expose as a public multi-tenant service. See
+          <a href="security.html">Security Review</a>.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-legal">
+        <p>
+          © <span id="year"></span> UMBA Consulting Engineers. UMBA Workflow is based on Activepieces
+          open-source software (Community Edition, v0.95.0), licensed under the MIT License.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Installation Troubleshooting — UMBA Workflow</title>
+  <meta name="description" content="Troubleshooting guide for UMBA Workflow installation: build failures, health checks, port conflicts, sign-in redirects, and database connectivity." />
+  <meta name="theme-color" content="#8142E3" />
+  <link rel="preload" as="style" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="UMBA Workflow home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#8142E3" />
+          <path d="M10 10L16 16M22 10L16 16M10 22L16 16M22 22L16 16" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-word">UMBA <span>Workflow</span></div>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="docker.html">Docker</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="troubleshooting.html" class="active">Troubleshooting</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-outline btn-sm">Back to Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <section class="section">
+        <h1>Installation Troubleshooting</h1>
+        <p>
+          Common issues and solutions when installing and running UMBA Workflow with Docker Compose.
+        </p>
+
+        <div class="edition-grid">
+          <div class="edition-card">
+            <h3>Build fails</h3>
+            <p>
+              The Docker build pulls Bun and installs workspace dependencies. Common causes:
+              insufficient memory, network timeouts, or missing git.
+            </p>
+            <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+              <li>Ensure ~4 GB free memory for containers.</li>
+              <li>Check Docker Desktop / Docker Engine is running.</li>
+              <li>View detailed output: <code>docker compose build --progress=plain</code></li>
+            </ul>
+          </div>
+          <div class="edition-card">
+            <h3>App not healthy</h3>
+            <p>
+              The app healthcheck calls <code>/api/v1/health</code>. If it stays unhealthy:
+            </p>
+            <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+              <li>Check logs: <code>docker compose logs app</code></li>
+              <li>Verify <code>AP_POSTGRES_PASSWORD</code> is set in <code>.env</code></li>
+              <li>Confirm postgres and redis are healthy first</li>
+              <li>Allow up to 90s start_period for the healthcheck</li>
+            </ul>
+          </div>
+          <div class="edition-card">
+            <h3>Port already in use</h3>
+            <p>
+              The app binds to <code>127.0.0.1:8080</code> by default. If another service uses that
+              port:
+            </p>
+            <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+              <li>Change <code>AP_PORT</code> in <code>.env</code> (e.g. <code>8081</code>)</li>
+              <td></td>
+              <li>Restart: <code>docker compose up -d</code></li>
+            </ul>
+          </div>
+          <div class="edition-card">
+            <h3>Cannot connect to database</h3>
+            <p>
+              PostgreSQL and Redis have no host ports. They are reachable only from within the
+              Compose network:
+            </p>
+            <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+              <td></td>
+              <li>Use <code>postgres:5432</code> and <code>redis:6379</code> from app/worker</li>
+              <li>Do not attempt to connect from outside the container</li>
+            </ul>
+          </div>
+          <div class="edition-card">
+            <h3>Sign-in redirect fails</h3>
+            <p>
+              OAuth callbacks and form URLs are derived from <code>AP_FRONTEND_URL</code>. If
+              redirects point to the wrong host:
+            </p>
+            <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+              <li>Set <code>AP_FRONTEND_URL</code> to the exact public URL</li>
+              <li>For local: <code>http://localhost:8080</code></li>
+              <li>For production: <code>https://workflow.umbaconsulting.com</code></li>
+            </ul>
+          </div>
+          <div class="edition-card">
+            <h3>First account / owner</h3>
+            <p>
+              The first account created becomes the workspace owner. If you cannot sign up:
+            </p>
+            <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+              <li>Confirm you are on <code>/sign-up</code> (or via the landing page)</li>
+              <li>Check <code>AP_FRONTEND_URL</code> matches the URL you are visiting</li>
+              <li>SMTP is optional for local testing; email verification can be skipped</li>
+            </ul>
+          </div>
+        </div>
+
+        <h2>Useful commands</h2>
+        <div class="command-block">
+          <span class="command-label">Check all services</span>
+          <code>docker compose ps --format "{{.Name}} {{.Status}} {{.Ports}}"</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Follow app logs</span>
+          <code>docker compose logs -f app</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Health endpoint</span>
+          <code>curl -fsS http://127.0.0.1:8080/api/v1/health</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Restart stack</span>
+          <code>docker compose down<br>docker compose up -d --build</code>
+        </div>
+        <div class="command-block">
+          <span class="command-label">Full reset (deletes data)</span>
+          <code>docker compose down -v<br>docker compose up -d --build</code>
+        </div>
+
+        <div class="alert alert-warning" style="margin-top: 2rem;">
+          <strong>Still stuck?</strong> Open an issue on GitHub:
+          <a href="https://github.com/ivonexauce/UMBA-Workflow/issues" target="_blank" rel="noopener noreferrer">ivonexauce/UMBA-Workflow/issues</a>.
+          Include your OS, Docker version, and relevant log output.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-legal">
+        <p>
+          © <span id="year"></span> UMBA Consulting Engineers. UMBA Workflow is based on Activepieces
+          open-source software (Community Edition, v0.95.0), licensed under the MIT License.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

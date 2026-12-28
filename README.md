@@ -7,6 +7,11 @@ It is a rebrand of the Activepieces Community Edition (v0.95.0, MIT licensed)
 with a public landing page, UMBA-branded UI, Docker deployment configuration,
 and documentation for self-hosting.
 
+**Official website:** https://workflow.umbaconsulting.com  
+**GitHub repository:** https://github.com/ivonexauce/UMBA-Workflow  
+**Docker Hub repository:** https://hub.docker.com/r/ivonexauceumba/umba-workflow  
+**Working branch:** `feature/umba-workflow-rebrand`
+
 ## What this is
 
 - A visual flow builder: add triggers, chain actions, configure each step in a form
@@ -16,6 +21,7 @@ and documentation for self-hosting.
 - Run history, step inputs/outputs, retry failed steps
 - Email (SMTP), HTTP, and built-in Community Edition pieces
 - Public landing page at `/` with an illustrative reimbursement workflow example
+- Docker-distributable: multi-arch (AMD64 + ARM64) images
 
 ## What this is not
 
@@ -23,6 +29,7 @@ and documentation for self-hosting.
 - Not Activepieces Cloud — Enterprise-only features (SSO, embedded portals,
   platform-managed SMTP) are not enabled in this default Community Edition setup
 - The landing page's workflow canvas is an illustrative example, not a live demo
+- Docker images are built locally and have not been published to Docker Hub
 
 ## Repository
 
@@ -47,11 +54,43 @@ docker compose up -d --build
 Then open http://localhost:8080. The first account you create becomes the
 workspace owner.
 
+## Docker images
+
+| Image | Status |
+|-------|--------|
+| `umba-workflow:local` | Built locally from source |
+| `ivonexauceumba/umba-workflow:0.1.0` | Not published to Docker Hub |
+| `ivonexauceumba/umba-workflow:latest` | Not published |
+
+Build and run locally: `docker compose up -d --build`
+
+## Student Edition (local testing)
+
+```bash
+docker compose -f docker-compose.student.yml up -d
+```
+
+See [`docs/STUDENT_INSTALLATION.md`](docs/STUDENT_INSTALLATION.md).
+
+## Business Edition (VPS production)
+
+```bash
+docker compose -f docker-compose.production.yml up -d
+```
+
+See [`docs/PRODUCTION_DEPLOYMENT.md`](docs/PRODUCTION_DEPLOYMENT.md).
+
 ## Documentation
 
-- `docs/LOCAL_DEVELOPMENT.md` — run the web app locally without Docker
-- `docs/DEPLOYMENT.md` — self-host on a Linux VPS (HTTPS, persistent storage,
-  backups, required env vars)
+- [`docs/DOCKER.md`](docs/DOCKER.md) — Docker image architecture
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — VPS deployment (HTTPS, backups)
+- [`docs/LOCAL_DEVELOPMENT.md`](docs/LOCAL_DEVELOPMENT.md) — Bun-based web dev
+- [`docs/STUDENT_INSTALLATION.md`](docs/STUDENT_INSTALLATION.md) — Student install
+- [`docs/PRODUCTION_DEPLOYMENT.md`](docs/PRODUCTION_DEPLOYMENT.md) — VPS deploy
+- [`docs/DOCKER_HUB_RELEASE.md`](docs/DOCKER_HUB_RELEASE.md) — Release pipeline
+- [`docs/SECURITY.md`](docs/SECURITY.md) — Security review
+- [`docs/BACKUP_AND_RESTORE.md`](docs/BACKUP_AND_RESTORE.md) — Backup/restore
+- [`docs/LOCAL_TESTING.md`](docs/LOCAL_TESTING.md) — Local testing checklist
 
 ## License
 

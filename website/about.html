@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About UMBA Consulting Engineers — UMBA Workflow</title>
+  <meta name="description" content="About UMBA Consulting Engineers, the creators of UMBA Workflow. UMBA Workflow complements UMBA Code — handling visual workflows, schedules, webhooks, integrations and business orchestration." />
+  <meta name="theme-color" content="#8142E3" />
+  <link rel="preload" as="style" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="UMBA Workflow home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#8142E3" />
+          <path d="M10 10L16 16M22 10L16 16M10 22L16 16M22 22L16 16" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-word">UMBA <span>Workflow</span></div>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="about.html" class="active">About</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-outline btn-sm">Back to Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <section class="section">
+        <h1>About UMBA Consulting Engineers</h1>
+        <p>
+          UMBA Workflow is a product of <strong>UMBA Consulting Engineers</strong>, a self-hosted,
+          visual workflow automation platform for office processes.
+        </p>
+
+        <div class="edition-grid">
+          <div class="edition-card">
+            <h3>What UMBA Workflow does</h3>
+            <p>
+              UMBA Workflow handles visual workflows, schedules, webhooks, integrations, and business
+              orchestration. Users build automations with a visual editor: add triggers, chain
+              actions, configure each step in a form, and inspect run history.
+            </p>
+          </div>
+          <div class="edition-card">
+            <h3>Relationship to UMBA Code</h3>
+            <p>
+              UMBA Workflow complements UMBA Code. Coding agents, repository editing, debugging, code
+              generation, and engineering automation remain within UMBA Code. UMBA Workflow does not
+              modify UMBA Code or any other UMBA product repository.
+            </p>
+          </div>
+        </div>
+
+        <div class="section-header" style="margin-top: 3rem;">
+          <span class="eyebrow">Product identity</span>
+          <h2 class="section-title">UMBA Workflow</h2>
+        </div>
+        <table class="comparison-table">
+          <thead>
+            <tr><th>Property</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Product</td><td>UMBA Workflow</td></tr>
+            <tr><td>Company</td><td>UMBA Consulting Engineers</td></tr>
+            <tr><td>Official website</td><td><a href="https://workflow.umbaconsulting.com" target="_blank" rel="noopener noreferrer">https://workflow.umbaconsulting.com</a></td></tr>
+            <tr><td>GitHub repository</td><td><a href="https://github.com/ivonexauce/UMBA-Workflow" target="_blank" rel="noopener noreferrer">https://github.com/ivonexauce/UMBA-Workflow</a></td></tr>
+            <tr><td>Docker Hub repository</td><td><a href="https://hub.docker.com/r/ivonexauceumba/umba-workflow" target="_blank" rel="noopener noreferrer">ivonexauceumba/umba-workflow</a></td></tr>
+            <tr><td>Working branch</td><td><code>feature/umba-workflow-rebrand</code></td></tr>
+            <tr><td>License</td><td>MIT (UMBA Workflow); MIT (Activepieces CE v0.95.0)</td></tr>
+            <tr><td>Base</td><td>Activepieces Community Edition v0.95.0</td></tr>
+          </tbody>
+        </table>
+
+        <div class="section-header" style="margin-top: 3rem;">
+          <span class="eyebrow">License and attribution</span>
+          <h2 class="section-title">Open-source foundations</h2>
+        </div>
+        <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
+          <li>UMBA Workflow rebranding, landing page, documentation, and deployment configuration: MIT License, UMBA Consulting Engineers.</li>
+          <li>Activepieces Community Edition v0.95.0: MIT License, Activepieces Inc.</li>
+          <li>Enterprise embed SDK: Activepieces Enterprise license (fetched at build time, not committed).</li>
+          <li>"Activepieces" is a trademark of Activepieces Inc.</li>
+          <li>"UMBA Workflow" and "UMBA Consulting Engineers" are names of UMBA Consulting Engineers.</li>
+        </ul>
+        <p>
+          Full third-party notices are in <code>NOTICE.md</code>. Upstream copyright and attribution
+          are preserved and not removed.
+        </ul>
+
+        <div class="alert alert-info" style="margin-top: 2rem;">
+          <strong>Self-hosted only.</strong> UMBA Workflow is self-hosted software. There is no hosted
+          UMBA Workflow service. Docker images are built locally and have not been published to Docker
+          Hub.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-legal">
+        <p>
+          © <span id="year"></span> UMBA Consulting Engineers. UMBA Workflow is based on Activepieces
+          open-source software (Community Edition, v0.95.0), licensed under the MIT License.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
