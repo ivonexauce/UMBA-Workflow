@@ -54,20 +54,20 @@
           <p>Deploy UMBA Workflow with Docker Compose. Self-hosted on your infrastructure. No hosted service.</p>
         </div>
 
-        <h2>Official Docker Hub repository</h2>
+        <h2>Docker Hub repository (pre-release)</h2>
         <p>
-          The official application image is <code>ivonexauceumba/umba-workflow</code> on Docker Hub.
-          Until publication, build the image locally from source using the repository's
-          <code>Dockerfile</code>.
+          The planned Docker Hub repository for UMBA Workflow is
+          <code>ivonexauceumba/umba-workflow</code>. It currently has no published tags; build the image
+          locally from source using the repository's <code>Dockerfile</code>.
         </p>
         <div class="command-block">
           <span class="command-label">Build locally (current state)</span>
           <code>docker compose up -d --build</code>
         </div>
-        <div class="command-block">
-          <span class="command-label">Pull once published</span>
-          <code>docker pull ivonexauceumba/umba-workflow:0.1.0</code>
-        </div>
+        <p>
+          Once a controlled release is approved and published, image tags will appear on the
+          <a href="https://hub.docker.com/r/ivonexauceumba/umba-workflow" target="_blank" rel="noopener noreferrer">Docker Hub repository</a>.
+        </p>
 
         <div class="alert alert-info">
           <strong>Not yet published.</strong> The <code>latest</code>, <code>0.1.0</code>,
@@ -78,15 +78,17 @@
 
         <h2>Available architectures</h2>
         <p>
-          The Dockerfile supports both <strong>AMD64</strong> (x86_64) and <strong>ARM64</strong>
-          (Apple Silicon, AWS Graviton). Docker BuildKit builds the correct variant for your host
-          automatically. No separate image selection is required.
-        </div>
+          The Dockerfile and base image support both <strong>AMD64</strong> (x86_64) and
+          <strong>ARM64</strong> (Apple Silicon, AWS Graviton), and Docker BuildKit builds the host
+          architecture automatically. Local pre-release runtime validation was performed on ARM64
+          only; the CI workflow builds/scans AMD64 and builds multi-arch on publish, but AMD64 runtime
+          validation is still pending.
+        </p>
 
         <h2>Docker Compose installation</h2>
         <div class="command-block">
           <span class="command-label">Clone and configure</span>
-          <code>git clone https://github.com/ivonexauce/UMBA-Workflow.git<br>cd UMBA-Workflow<br>git checkout feature/umba-workflow-rebrand<br>cp .env.example .env</code>
+          <code>git clone https://github.com/ivonexauce/UMBA-Workflow.git<br>cd UMBA-Workflow<br>git checkout feature/umba-workflow-rebrand<br>cp .env.example .env<br>chmod 600 .env</code>
         </div>
         <div class="command-block">
           <span class="command-label">Generate secrets</span>
@@ -138,7 +140,7 @@
             </tr>
             <tr>
               <td><code>AP_TELEMETRY_ENABLED</code></td>
-              <td>Server-side telemetry fallback</td>
+              <td>Product telemetry master switch; keep <code>false</code> unless opted in</td>
               <td><code>false</code></td>
             </tr>
             <tr>
@@ -157,6 +159,12 @@
           <strong>Never reuse secrets between installations.</strong> Generate unique values for
           every deployment. Do not commit <code>.env</code> to version control.
         </p>
+        <div class="alert alert-info">
+          Disabling product telemetry does not make the deployment offline: the upstream runtime still
+          synchronizes the piece catalog with Activepieces cloud and loads some CDN assets. Restrict
+          egress at the host/firewall if needed. Workflow execution is unsandboxed; see
+          <a href="security.html">Security Review</a>.
+        </div>
 
         <h2>Persistent storage</h2>
         <p>
@@ -177,7 +185,12 @@
           <span class="command-label">Backup</span>
           <code>./scripts/backup.sh</code>
         </div>
-        <p>Archives are written to <code>backups/</code> with a timestamp. Copy them off-server.</p>
+        <p>
+          Archives are written with mode <code>0600</code> to <code>backups/</code> with a timestamp.
+          Keep them private, encrypt copies sent off-server, and test restores into an isolated
+          instance first. The script targets the Student stack with
+          <code>-f docker-compose.student.yml</code>.
+        </p>
 
         <h2>Troubleshooting</h2>
         <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">

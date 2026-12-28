@@ -79,8 +79,8 @@
             </p>
             <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
               <li>Change <code>AP_PORT</code> in <code>.env</code> (e.g. <code>8081</code>)</li>
-              <td></td>
-              <li>Restart: <code>docker compose up -d</code></li>
+              <li>Update <code>AP_FRONTEND_URL</code> and the Caddy upstream port to match</li>
+              <li>Restart: <code>docker compose up -d</code> (or add your <code>-f</code> Compose file)</li>
             </ul>
           </div>
           <div class="edition-card">
@@ -90,7 +90,6 @@
               Compose network:
             </p>
             <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
-              <td></td>
               <li>Use <code>postgres:5432</code> and <code>redis:6379</code> from app/worker</li>
               <li>Do not attempt to connect from outside the container</li>
             </ul>

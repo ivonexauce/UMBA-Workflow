@@ -1,8 +1,8 @@
 # Docker — UMBA Workflow
 
-**Image:** `ivonexauceumba/umba-workflow` (not yet published to Docker Hub)  
-**Base:** `ghcr.io/activepieces/activepieces:0.95.0`  
-**Architectures:** AMD64 (x86_64), ARM64 (aarch64)  
+**Image:** `ivonexauceumba/umba-workflow` (not yet published to Docker Hub)
+**Base:** `ghcr.io/activepieces/activepieces:0.95.0`
+**Architectures:** AMD64 (x86_64), ARM64 (aarch64) build support; local runtime validation so far is ARM64 only (AMD64 image build/scan prepared in CI, runtime validation pending)
 **Status:** Built locally; not published
 
 ## Image architecture
@@ -14,7 +14,8 @@ The Dockerfile is a multi-stage build:
    dependencies, and builds the UMBA-branded web bundle.
 2. **runtime** — Overlays the web bundle and branded email templates onto the
    pinned upstream `activepieces:0.95.0` image. Runs as the non-root `node`
-   user. Includes a health check on `/api/v1/health`.
+   user. Inherits the upstream worker-aware health check; the app is probed
+   on `/api/v1/health` and worker mode exits successfully.
 
 The upstream image entrypoint (`tini -- ./docker-entrypoint.sh`) is preserved.
 It selects APP or WORKER mode based on `AP_CONTAINER_TYPE` and handles
@@ -54,8 +55,9 @@ The app and worker share the same image. The mode is selected by
 - `APP` — API server + web UI + landing page (port 80)
 - `WORKER` — Flow execution worker
 
-The app container binds to `127.0.0.1:${AP_PORT}:80`. PostgreSQL and Redis
-have no host ports.
+The app container binds to `127.0.0.1:${AP_PORT:-8080}:80` (default 8080).
+PostgreSQL and Redis have no host ports. Workers receive
+`AP_FRONTEND_URL=http://app:80` internally while `.env` keeps the external URL.
 
 ## Non-root execution
 
@@ -64,14 +66,26 @@ The container runs as the `node` user (uid 1000). The cache directory
 
 ## Health check
 
-```bash
-curl -fsS http://localhost:80/api/v1/health
-```
+The app serves `/api/v1/health` on container port 80; the Compose health check
+probes it internally and `curl -fsS http://127.0.0.1:${AP_PORT:-8080}/api/v1/health`
+checks it from the host. The upstream base image's worker-aware HEALTHCHECK
+is preserved: for `AP_CONTAINER_TYPE=WORKER` it exits 0 instead of probing the
+app HTTP endpoint.
 
 ## Multi-arch
 
-Docker BuildKit builds the correct architecture variant for the host. No
-separate image selection is required.
+The Dockerfile and base image have AMD64 and ARM64 manifests, and Docker
+BuildKit builds the host architecture automatically. During pre-release
+validation, runtime tests ran on ARM64; the CI workflow builds and scans
+AMD64 and builds multi-arch on publish, but AMD64 runtime has not been
+executed locally yet.
+
+## Security limitations
+
+The container runs as non-root `node` with no Docker socket, but workflow
+execution is `UNSANDBOXED` and the pinned upstream base image currently has
+fixable HIGH/CRITICAL vulnerability scan findings. Use only for a trusted
+single organization; see [`SECURITY.md`](SECURITY.md).
 
 ## What is NOT in the image
 

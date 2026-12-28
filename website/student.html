@@ -88,7 +88,7 @@
         <h2>Step 2 — Create environment configuration</h2>
         <div class="command-block">
           <span class="command-label">Terminal</span>
-          <code>cp .env.example .env</code>
+          <code>cp .env.example .env<br>chmod 600 .env</code>
         </div>
         <p>
           Open <code>.env</code> in a text editor. Generate and set the required secrets:
@@ -99,13 +99,15 @@
         </div>
         <div class="alert alert-info">
           For student testing, you can keep <code>AP_FRONTEND_URL=http://localhost:8080</code> and
-          <code>AP_PORT=8080</code> as-is. No SMTP is needed unless you want email features.
+          <code>AP_PORT=8080</code> as-is. If you change <code>AP_PORT</code>, also set
+          <code>AP_FRONTEND_URL=http://localhost:&lt;AP_PORT&gt;</code> and open that port in your
+          browser. No SMTP is needed unless you want email features.
         </div>
 
         <h2>Step 3 — Start the application</h2>
         <div class="command-block">
           <span class="command-label">Terminal</span>
-          <code>docker compose -f docker-compose.student.yml up -d</code>
+          <code>docker compose -f docker-compose.student.yml up -d --build</code>
         </div>
         <p>
           Wait for all containers to become healthy (typically under a minute), then open your
@@ -131,13 +133,15 @@
         </div>
         <p>
           <code>down</code> stops containers but keeps named volumes (your workflows and data).
-          <code>down -v</code> also deletes the data volumes for a completely clean start.
-        </div>
+          <code>down -v</code> deletes only the isolated Student volumes
+          (<code>umba_workflow_student_*</code>) for a completely clean start; it does not remove the
+          base stack's <code>umba_workflow_*</code> volumes.
+        </p>
 
         <h2>Reset local test data</h2>
         <div class="command-block">
           <span class="command-label">Full reset</span>
-          <code>docker compose -f docker-compose.student.yml down -v<br>docker compose -f docker-compose.student.yml up -d</code>
+          <code>docker compose -f docker-compose.student.yml down -v<br>docker compose -f docker-compose.student.yml up -d --build</code>
         </div>
         <p>This gives you a fresh UMBA Workflow instance with no workflows or users.</p>
 
@@ -150,7 +154,7 @@
             <tr>
               <td>app</td>
               <td>UMBA Workflow API + UI</td>
-              <td><code>127.0.0.1:8080</code> only</td>
+              <td><code>127.0.0.1:${AP_PORT:-8080}</code> only (default 8080)</td>
             </tr>
             <tr>
               <td>worker</td>

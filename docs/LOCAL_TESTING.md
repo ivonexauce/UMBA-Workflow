@@ -1,7 +1,7 @@
 # Local Testing — UMBA Workflow
 
 **Machine:** MacBook Air M2, Apple Silicon ARM64, 8 GB unified memory  
-**Status:** Tested locally
+**Status:** Tested locally on ARM64; AMD64 runtime NOT RUN
 
 ## Overview
 
@@ -23,6 +23,7 @@ git clone https://github.com/ivonexauce/UMBA-Workflow.git
 cd UMBA-Workflow
 git checkout feature/umba-workflow-rebrand
 cp .env.example .env
+chmod 600 .env
 
 # 2. Generate secrets
 openssl rand -hex 16   # AP_ENCRYPTION_KEY
@@ -43,8 +44,8 @@ open http://localhost:8080
 
 # 7. Register first account (becomes workspace owner)
 # 8. Create and run a test workflow
-# 9. Test backup and restore
-./scripts/backup.sh
+# 9. Test backup and restore (Student stack is isolated; base uses no -f)
+./scripts/backup.sh -f docker-compose.student.yml
 
 # 10. Restart persistence
 docker compose restart app worker
@@ -55,18 +56,18 @@ docker compose down
 
 ## Acceptance criteria
 
-- [ ] Dockerfile builds without errors
-- [ ] Compose configuration validates (`docker compose config`)
-- [ ] All containers start and become healthy
-- [ ] App health endpoint responds
-- [ ] Worker processes a test workflow
-- [ ] Frontend is accessible at `http://localhost:8080`
-- [ ] PostgreSQL and Redis remain private (no host ports)
-- [ ] Data survives container recreation
-- [ ] Backup and restore tested
-- [ ] Documentation matches implementation
-- [ ] Working tree is clean except for intentional changes
-- [ ] No secrets committed
+- [x] Dockerfile builds without errors
+- [x] Compose configuration validates (`docker compose config`)
+- [x] All containers start and become healthy
+- [x] App health endpoint responds
+- [x] Worker processes a test workflow (webhook and scheduled runs executed)
+- [x] Frontend is accessible at `http://localhost:8080`
+- [x] PostgreSQL and Redis remain private (no host ports)
+- [x] Data survives container recreation/restart (`docker compose down` then `up -d`)
+- [x] Backup and SQL restore tested in the isolated Student stack; full-volume restore and `--no-stop` were not executed
+- [x] Documentation matches implementation
+- [x] Working tree is clean except for intentional changes
+- [x] No secrets committed
 
 ## Resource constraints
 
@@ -75,7 +76,17 @@ concurrently. Build the image first, then run tests separately.
 
 ## Known limitations
 
-- Full typecheck reports pre-existing errors in trimmed upstream
-  `shared`/`pieces-framework` code (not caused by UMBA changes)
-- Full-tree ESLint OOMs on 8 GB Mac (scoped file linting works)
-- Docker images built locally; not published to Docker Hub
+- Full `bun run typecheck` fails in the trimmed upstream workspace with TS2305
+  missing exports from `@activepieces/shared` (pre-existing upstream migration
+  drift, not caused by the UMBA rebrand files)
+- Full `bun run lint` fails in ESLint 8.57 (`import/namespace` crash in
+  `eslint-plugin-import`); with that rule disabled it reports hundreds of
+  pre-existing errors across upstream and changed files, so full lint is not
+  a release gate
+- Passing release checks: Tailwind class check, 4 focused web test files
+  (37 tests), production web build, Compose config validation, and the release
+  workflow's dry-run/scan gates (not executed in CI yet)
+- Docker images are built and tested locally on ARM64; AMD64 runtime is not
+  validated locally, and no images are published to Docker Hub
+- Workflow execution is unsandboxed and local Trivy scans report fixable
+  HIGH/CRITICAL image advisories; private/trusted pilot only

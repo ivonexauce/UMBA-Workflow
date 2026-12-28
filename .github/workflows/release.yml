@@ -7,193 +7,276 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (e.g. v0.1.0, v0.1.0-beta)'
+        description: 'Existing release tag to build (e.g. v0.1.0)'
         required: true
         default: 'v0.1.0'
+        type: string
+      publish:
+        description: 'Push images to Docker Hub (leave unchecked for a dry run)'
+        required: true
+        default: false
+        type: boolean
       platforms:
         description: 'Build platforms (linux/amd64,linux/arm64)'
-        required: false
+        required: true
         default: 'linux/amd64,linux/arm64'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umba-workflow-release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: docker.io
   NAMESPACE: ivonexauceumba
   IMAGE: umba-workflow
-  PLATFORMS: ${{ github.event.inputs.platforms || 'linux/amd64,linux/arm64' }}
 
 jobs:
   validate:
-    name: Validate inputs
+    name: Validate release inputs
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      publish: ${{ steps.meta.outputs.publish }}
+      platforms: ${{ steps.meta.outputs.platforms }}
+      tags: ${{ steps.meta.outputs.tags }}
+      sha: ${{ steps.release-sha.outputs.sha }}
     steps:
-      - name: Validate tag format
+      - name: Validate tag format and compute image tags
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_PUBLISH: ${{ github.event.inputs.publish }}
+          INPUT_PLATFORMS: ${{ github.event.inputs.platforms }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          if ! echo "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|student))?$'; then
+          set -euo pipefail
+
+          TAG="${INPUT_TAG:-$REF_NAME}"
+          if ! printf '%s' "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|student))?$'; then
             echo "::error::Invalid tag format: $TAG. Use vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-beta|rc|student"
             exit 1
           fi
-          echo "Tag $TAG is valid"
 
-  lint:
-    name: Lint and typecheck
+          PLATFORMS="${INPUT_PLATFORMS:-linux/amd64,linux/arm64}"
+          case "$PLATFORMS" in
+            linux/amd64|linux/arm64|linux/amd64,linux/arm64|linux/arm64,linux/amd64) ;;
+            *)
+              echo "::error::Unsupported platforms: $PLATFORMS. Use linux/amd64,linux/arm64."
+              exit 1
+              ;;
+          esac
+
+          if [ "${EVENT_NAME:-}" = "push" ]; then
+            PUBLISH="true"
+          elif [ "${INPUT_PUBLISH:-false}" = "true" ]; then
+            PUBLISH="true"
+          else
+            PUBLISH="false"
+          fi
+
+          VERSION="${TAG#v}"
+          BASE="${REGISTRY}/${NAMESPACE}/${IMAGE}"
+          TAGS="${BASE}:${VERSION}"
+          if printf '%s' "$VERSION" | grep -q -- '-'; then
+            IS_PRERELEASE="true"
+            case "$VERSION" in
+              *-student)
+                TAGS="${TAGS}"$'\n'"${BASE}:student"
+                ;;
+              *-beta|*-rc)
+                TAGS="${TAGS}"$'\n'"${BASE}:beta"
+                ;;
+            esac
+          else
+            IS_PRERELEASE="false"
+            # Only a stable vX.Y.Z tag may move latest.
+            TAGS="${TAGS}"$'\n'"${BASE}:latest"
+          fi
+
+          {
+            echo "tag=${TAG}"
+            echo "version=${VERSION}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+            echo "publish=${PUBLISH}"
+            echo "platforms=${PLATFORMS}"
+            echo "tags<<EOF"
+            printf '%s\n' "$TAGS"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Release tag: $TAG"
+          echo "Publish requested: $PUBLISH"
+          echo "Platforms: $PLATFORMS"
+          printf 'Image tags:\n%s\n' "$TAGS"
+
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve release commit
+        id: release-sha
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test and build web bundle
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout repository
+      - name: Checkout release tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+          persist-credentials: false
 
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
 
+      - name: Fetch Enterprise embed SDK
+        run: ./scripts/fetch-embed-sdk.sh
+
       - name: Install dependencies
-        run: |
-          ./scripts/fetch-embed-sdk.sh
-          bun install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Tailwind class check
-        run: cd packages/web && bun run lint
+        run: cd packages/web && node scripts/check-tailwind-classes.mjs
 
-      - name: Typecheck
-        run: cd packages/web && bun run typecheck || true
-        continue-on-error: true
+      - name: Focused unit tests
+        run: |
+          cd packages/web
+          bun run test \
+            test/features/landing/__tests__/landing-page.test.tsx \
+            test/api/flags-api.test.ts \
+            test/styles/status-scales.test.ts \
+            test/features/chat/lib/quick-replies.test.ts
 
-      - name: Run unit tests
-        run: cd packages/web && bun run test test/features/landing/__tests__/landing-page.test.tsx test/api/flags-api.test.ts test/styles/status-scales.test.ts test/features/chat/lib/quick-replies.test.ts
+      - name: Build production web bundle
+        run: cd packages/web && bun run build
 
-  build:
-    name: Build multi-arch images
-    needs: lint
+  build-scan:
+    name: Build and scan image
+    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      scan_passed: ${{ steps.scan.outputs.passed }}
     steps:
-      - name: Checkout repository
+      - name: Checkout release tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Extract version from tag
-        id: version
-        run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          VERSION="${TAG#v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-
-      - name: Build and push (dry-run — not published)
-        id: build
-        run: |
-          echo "Would build and push: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}:${{ steps.version.outputs.tag }}"
-          echo "Platforms: ${{ env.PLATFORMS }}"
-          echo "This workflow is prepared but not executed. No images are published."
-          echo "status=skipped" >> $GITHUB_OUTPUT
-
-  scan:
-    name: Container security scan
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Run Trivy vulnerability scan
-        uses: aquasecurity/trivy-action@v0.22.0
-        with:
-          image-ref: '${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}:latest'
-          skip-dirs: node_modules
-          skip-files: '*.lock'
-          format: sarif
-          output: trivy-results.sarif
-        continue-on-error: true
-
-      - name: Upload scan results
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: trivy-results.sarif
-        continue-on-error: true
-
-  sbom:
-    name: Generate SBOM and provenance
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Generate SBOM (Syft)
-        run: |
-          echo "SBOM generation would run here for: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}"
-          echo "Syft and attestation are prepared but not executed."
-          echo "No images are published during this task."
-
-  publish:
-    name: Publish versioned images
-    needs: [lint, scan, sbom]
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Extract version from tag
-        id: version
-        run: |
-          TAG="${{ github.ref_name }}"
-          VERSION="${TAG#v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-
-      - name: Build and push versioned image
+      - name: Build linux/amd64 image for scanning
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: ${{ env.PLATFORMS }}
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}:${{ steps.version.outputs.tag }}
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: umba-workflow:scan
+          cache-from: type=gha,scope=scan-amd64
+          cache-to: type=gha,mode=max,scope=scan-amd64
+
+      - name: Run Trivy vulnerability scan (blocking)
+        id: scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p scan-results
+          if docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock:ro \
+            -v "$PWD/scan-results:/scan" \
+            aquasec/trivy:0.70.0 image \
+              --scanners vuln \
+              --severity HIGH,CRITICAL \
+              --ignore-unfixed \
+              --exit-code 1 \
+              --format sarif \
+              --output /scan/trivy-results.sarif \
+              umba-workflow:scan; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Trivy found HIGH/CRITICAL fixable vulnerabilities; publish is blocked."
+            exit 1
+          fi
+
+      - name: Upload Trivy SARIF report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-sarif-${{ needs.validate.outputs.tag }}
+          path: scan-results/trivy-results.sarif
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    name: Build multi-arch image (dry run or publish)
+    needs: [validate, test, build-scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: needs.validate.outputs.publish == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build (and publish only when explicitly approved)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ needs.validate.outputs.platforms }}
+          push: ${{ needs.validate.outputs.publish == 'true' }}
+          tags: ${{ needs.validate.outputs.tags }}
+          provenance: ${{ needs.validate.outputs.publish == 'true' }}
+          sbom: ${{ needs.validate.outputs.publish == 'true' }}
           labels: |
             org.opencontainers.image.title=UMBA Workflow
             org.opencontainers.image.description=Self-hosted visual workflow automation
             org.opencontainers.image.url=https://workflow.umbaconsulting.com
             org.opencontainers.image.source=https://github.com/ivonexauce/UMBA-Workflow
-            org.opencontainers.image.version=${{ steps.version.outputs.version }}
-            org.opencontainers.image.created=${{ github.event.repository.default_branch && format('{0}T{1}Z', github.event.pusher.created_at || '2026-12-28', '00:00:00') }}
+            org.opencontainers.image.version=${{ needs.validate.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.validate.outputs.sha }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha,scope=multiarch
+          cache-to: type=gha,mode=max,scope=multiarch
 
-      - name: Push latest tag (stable only)
-        if: !contains(steps.version.outputs.tag, '-beta') && !contains(steps.version.outputs.tag, '-student') && !contains(steps.version.outputs.tag, '-rc')
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: ${{ env.PLATFORMS }}
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE }}:latest
+      - name: Summary
+        run: |
+          echo "### UMBA Workflow release" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Tag: \`${{ needs.validate.outputs.tag }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Publish: \`${{ needs.validate.outputs.publish }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Platforms: \`${{ needs.validate.outputs.platforms }}\`" >> "$GITHUB_STEP_SUMMARY"

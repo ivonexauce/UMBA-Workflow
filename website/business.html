@@ -85,7 +85,7 @@
         <h2>Step 1 — Clone and configure</h2>
         <div class="command-block">
           <span class="command-label">Terminal</span>
-          <code>git clone https://github.com/ivonexauce/UMBA-Workflow.git<br>cd UMBA-Workflow<br>git checkout feature/umba-workflow-rebrand<br>cp .env.example .env</code>
+          <code>git clone https://github.com/ivonexauce/UMBA-Workflow.git<br>cd UMBA-Workflow<br>git checkout feature/umba-workflow-rebrand<br>cp .env.example .env<br>chmod 600 .env</code>
         </div>
 
         <h2>Step 2 — Generate secrets</h2>
@@ -100,22 +100,35 @@
           <li><strong><code>AP_FRONTEND_URL=https://workflow.umbaconsulting.com</code></strong> — required. Used for sign-in redirects, email links, OAuth callbacks, form/public URLs and webhook URLs.</li>
           <li><strong><code>AP_POSTGRES_PASSWORD</code></strong> — strong database password.</li>
           <li><strong><code>AP_ENCRYPTION_KEY</code></strong> — 32 hex characters.</li>
-          <li><strong><code>AP_JWT_SECRET</strong></strong> — JWT signing secret.</li>
+          <li><strong><code>AP_JWT_SECRET</code></strong> — JWT signing secret.</li>
           <li><strong><code>AP_PORT=8080</code></strong> — host publish port; app listens on port 80 inside the container.</li>
         </ul>
         <div class="alert alert-warning">
           <strong>Do not reuse secrets between installations.</strong> Generate unique encryption
           keys, JWT secrets, and database passwords for every deployment. Never commit <code>.env</code>.
         </div>
+        <div class="alert alert-info">
+          <strong>Pre-release image status.</strong> <code>docker-compose.production.yml</code> defaults
+          to <code>ivonexauceumba/umba-workflow:0.1.0</code>, which is not published yet. For a
+          source-built evaluation deployment, run <code>docker build -t umba-workflow:local .</code>
+          then <code>UMBA_IMAGE=umba-workflow:local docker compose -f docker-compose.production.yml up -d</code>.
+        </div>
 
         <h2>Step 3 — Start the stack</h2>
         <div class="command-block">
-          <span class="command-label">Terminal</span>
-          <code>docker compose -f docker-compose.production.yml up -d</code>
+          <span class="command-label">Pre-release source-built image</span>
+          <code>docker build -t umba-workflow:local .<br>UMBA_IMAGE=umba-workflow:local docker compose -f docker-compose.production.yml up -d</code>
         </div>
         <p>
-          The app container is published on <code>127.0.0.1:8080:80</code> — localhost only. PostgreSQL
-          and Redis have no host ports and are not publicly exposed.
+          After a controlled Docker Hub publication is approved, you can use the default pinned
+          image instead: <code>docker compose -f docker-compose.production.yml up -d</code>.
+        </p>
+        <p>
+          The app container is published on <code>127.0.0.1:${AP_PORT:-8080}:80</code> (default
+          <code>127.0.0.1:8080</code>) — localhost only. PostgreSQL and Redis have no host ports and
+          are not publicly exposed. If you change <code>AP_PORT</code>, update the Caddy upstream port
+          and <code>AP_FRONTEND_URL</code> to match. The production Compose file shares volumes with the
+          base Compose file (<code>umba_workflow_*</code>); do not run both stacks at once.
         </p>
 
         <h2>Step 4 — Put HTTPS in front (Caddy)</h2>
@@ -147,25 +160,37 @@
         <h2>Backups and restoration</h2>
         <div class="command-block">
           <span class="command-label">Backup</span>
-          <code>./scripts/backup.sh</code>
+          <code>./scripts/backup.sh -f docker-compose.production.yml</code>
         </div>
-        <p>Archives are written to <code>backups/</code>. Copy them off the server.</p>
+        <p>
+          Archives are written with mode <code>0600</code> to <code>backups/</code>; use
+          <code>./scripts/backup.sh -f docker-compose.production.yml</code> for this stack. Keep
+          archives private and encrypt copies sent off-server.
+        </p>
 
         <h2>Upgrades and rollback</h2>
         <div class="command-block">
-          <span class="command-label">Upgrade</span>
-          <code>git pull<br>docker compose -f docker-compose.production.yml up -d</code>
+          <span class="command-label">Backup before upgrade</span>
+          <code>./scripts/backup.sh -f docker-compose.production.yml</code>
         </div>
         <div class="command-block">
-          <span class="command-label">Rollback</span>
-          <code>git checkout &lt;previous-commit&gt;<br>docker compose -f docker-compose.production.yml up -d</code>
+          <span class="command-label">Upgrade (published image)</span>
+          <code># Update the pinned image tag / UMBA_IMAGE to the new release<br>docker compose -f docker-compose.production.yml pull<br>docker compose -f docker-compose.production.yml up -d</code>
         </div>
+        <div class="command-block">
+          <span class="command-label">Rollback (previous image)</span>
+          <code>UMBA_IMAGE=ivonexauceumba/umba-workflow:&lt;previous-tag&gt; docker compose -f docker-compose.production.yml up -d</code>
+        </div>
+        <p>
+          Database migrations may not be reversible; restore the pre-update database dump if the
+          previous version cannot run against the migrated schema.
+        </p>
 
         <h2>Monitoring and health checks</h2>
         <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
           <li><code>docker compose -f docker-compose.production.yml ps</code> — service status</li>
           <li><code>docker compose -f docker-compose.production.yml logs -f app</code> — application logs</li>
-          <li>Health endpoint: <code>http://127.0.0.1:8080/api/v1/health</code> (localhost only)</li>
+          <li>Health endpoint: <code>http://127.0.0.1:${AP_PORT:-8080}/api/v1/health</code> (default 8080, localhost only)</li>
         </ul>
 
         <div class="cta-band" style="margin-top: 3rem; border-radius: 0;">

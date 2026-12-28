@@ -21,7 +21,7 @@ and documentation for self-hosting.
 - Run history, step inputs/outputs, retry failed steps
 - Email (SMTP), HTTP, and built-in Community Edition pieces
 - Public landing page at `/` with an illustrative reimbursement workflow example
-- Docker-distributable: multi-arch (AMD64 + ARM64) images
+- Docker image build configuration for AMD64 and ARM64 (local runtime validation so far: ARM64; AMD64 image build/scan is prepared in CI and runtime validation is pending)
 
 ## What this is not
 
@@ -30,6 +30,7 @@ and documentation for self-hosting.
   platform-managed SMTP) are not enabled in this default Community Edition setup
 - The landing page's workflow canvas is an illustrative example, not a live demo
 - Docker images are built locally and have not been published to Docker Hub
+- Workflow execution is **unsandboxed** (`AP_EXECUTION_MODE=UNSANDBOXED`); use only with a trusted single organization / private pilot. See [`docs/SECURITY.md`](docs/SECURITY.md)
 
 ## Repository
 
@@ -42,6 +43,7 @@ git clone https://github.com/ivonexauce/UMBA-Workflow.git
 cd UMBA-Workflow
 git checkout feature/umba-workflow-rebrand
 cp .env.example .env
+chmod 600 .env
 
 # Generate secrets and paste them into .env:
 openssl rand -hex 16   # AP_ENCRYPTION_KEY
@@ -52,7 +54,9 @@ docker compose up -d --build
 ```
 
 Then open http://localhost:8080. The first account you create becomes the
-workspace owner.
+workspace owner. All four services should report healthy (`docker compose ps`);
+the inherited upstream health check exits successfully in worker mode instead
+of probing HTTP.
 
 ## Docker images
 
@@ -67,16 +71,25 @@ Build and run locally: `docker compose up -d --build`
 ## Student Edition (local testing)
 
 ```bash
-docker compose -f docker-compose.student.yml up -d
+docker compose -f docker-compose.student.yml up -d --build
 ```
 
 See [`docs/STUDENT_INSTALLATION.md`](docs/STUDENT_INSTALLATION.md).
 
 ## Business Edition (VPS production)
 
-```bash
-docker compose -f docker-compose.production.yml up -d
-```
+> **Pre-release:** `docker-compose.production.yml` defaults to
+> `ivonexauceumba/umba-workflow:0.1.0`, which is **not published** to Docker Hub yet.
+> For a source-built evaluation deployment:
+>
+> ```bash
+> docker build -t umba-workflow:local .
+> UMBA_IMAGE=umba-workflow:local docker compose -f docker-compose.production.yml up -d
+> ```
+>
+> Do not run the base and production Compose stacks at the same time; they share
+> the same project and named volumes by design. Student Edition uses isolated
+> `umba_workflow_student_*` volumes.
 
 See [`docs/PRODUCTION_DEPLOYMENT.md`](docs/PRODUCTION_DEPLOYMENT.md).
 

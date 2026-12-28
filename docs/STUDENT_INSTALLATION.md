@@ -2,7 +2,7 @@
 
 **Edition:** Student (local testing)  
 **Compose file:** `docker-compose.student.yml`  
-**Status:** Tested locally
+**Status:** Tested locally (macOS ARM64, isolated Student stack; AMD64 runtime not yet validated)
 
 ## Overview
 
@@ -29,6 +29,7 @@ git checkout feature/umba-workflow-rebrand
 
 ```bash
 cp .env.example .env
+chmod 600 .env
 ```
 
 Open `.env` and set the required secrets:
@@ -40,15 +41,18 @@ openssl rand -hex 24   # AP_POSTGRES_PASSWORD
 ```
 
 For student testing, keep `AP_FRONTEND_URL=http://localhost:8080` and
-`AP_PORT=8080` as-is.
+`AP_PORT=8080` as-is. If you change `AP_PORT`, also set
+`AP_FRONTEND_URL=http://localhost:<AP_PORT>` and open that port in the browser
+(the worker still reaches the app internally at `http://app:80`).
 
 ## Step 3 — Start the application
 
 ```bash
-docker compose -f docker-compose.student.yml up -d
+docker compose -f docker-compose.student.yml up -d --build
 ```
 
-Wait for all containers to become healthy, then open:
+Wait for all four containers (app, worker, postgres, redis) to become healthy,
+then open:
 
 ```
 http://localhost:8080
@@ -62,22 +66,27 @@ The first account you create becomes the workspace owner.
 # Stop (keeps your data in named volumes)
 docker compose -f docker-compose.student.yml down
 
-# Stop and delete all data (full reset)
+# Stop and delete Student data volumes only
 docker compose -f docker-compose.student.yml down -v
 ```
+
+Student volumes are isolated as `umba_workflow_student_postgres_data`,
+`umba_workflow_student_redis_data`, and `umba_workflow_student_cache`.
+`down -v` on the Student Compose file does not delete the main/base stack
+volumes (`umba_workflow_*`).
 
 ## Reset local test data
 
 ```bash
 docker compose -f docker-compose.student.yml down -v
-docker compose -f docker-compose.student.yml up -d
+docker compose -f docker-compose.student.yml up -d --build
 ```
 
 ## Services included
 
 | Service | Role | Host exposure |
 |---------|------|---------------|
-| app | UMBA Workflow API + UI | `127.0.0.1:8080` only |
+| app | UMBA Workflow API + UI | `127.0.0.1:${AP_PORT:-8080}` only (default 8080) |
 | worker | Flow execution worker | Internal only |
 | postgres | Database (pgvector) | Internal only |
 | redis | Cache + queue | Internal only |
@@ -90,6 +99,12 @@ docker compose -f docker-compose.student.yml up -d
 
 ## Next steps
 
+Student backups can target the isolated stack with
+`./scripts/backup.sh -f docker-compose.student.yml` (see
+[`BACKUP_AND_RESTORE.md`](BACKUP_AND_RESTORE.md)).
+
 When ready for production, see
-[`docs/PRODUCTION_DEPLOYMENT.md`](PRODUCTION_DEPLOYMENT.md) for VPS
+[`PRODUCTION_DEPLOYMENT.md`](PRODUCTION_DEPLOYMENT.md) for VPS
 deployment with HTTPS, persistent volumes, backups, and access control.
+Production images are not yet published to Docker Hub; see
+[`DOCKER_HUB_RELEASE.md`](DOCKER_HUB_RELEASE.md).

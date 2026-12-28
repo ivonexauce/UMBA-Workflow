@@ -88,17 +88,17 @@
             <tr>
               <td>App exposure</td>
               <td><span style="color: var(--brand-purple); font-weight: 600;">Localhost only</span></td>
-              <td>Bound to <code>127.0.0.1:${AP_PORT}</code>. Not publicly reachable directly.</td>
+              <td>Bound to <code>127.0.0.1:${AP_PORT:-8080}</code>. Not publicly reachable directly.</td>
             </tr>
             <tr>
               <td>HTTPS termination</td>
               <td><span style="color: var(--brand-purple); font-weight: 600;">At Caddy</span></td>
-              <td>Caddy reverse proxy handles TLS, proxies to localhost:8080.</td>
+              <td>Caddy reverse proxy handles TLS, proxies to localhost:${AP_PORT:-8080} (default 8080).</td>
             </tr>
             <tr>
               <td>Telemetry</td>
-              <td><span style="color: var(--brand-purple); font-weight: 600;">Disabled</span></td>
-              <td><code>AP_POSTHOG_PROJECT_TOKEN</code> blank; <code>AP_TELEMETRY_ENABLED=false</code>.</td>
+              <td><span style="color: var(--brand-purple); font-weight: 600;">Product telemetry off</span></td>
+              <td><code>AP_POSTHOG_PROJECT_TOKEN</code> blank; <code>AP_TELEMETRY_ENABLED=false</code>. Upstream piece catalog sync and asset CDN requests still occur.</td>
             </tr>
             <tr>
               <td>Secrets in logs</td>
@@ -113,6 +113,7 @@
           <li>There is <strong>no configuration flag</strong> to disable public registration before the first account exists.</li>
           <li>The first account is intentionally unconstrained so you can bootstrap.</li>
           <li>After creating the owner account, go to Platform settings → General → Registration and set registration to "invite only" or disable public sign-up.</li>
+          <li>User JWTs expire after 7 days and are checked against the user/token version; logout clears the browser token (no server-side logout endpoint was found).</li>
           <li>Invite teammates through the platform admin members page instead of open registration.</li>
         </ul>
 
@@ -121,30 +122,35 @@
           <div class="edition-card" style="border-left: 3px solid #EF4444;">
             <h3>Unsandboxed execution</h3>
             <p>
-              <code>AP_EXECUTION_MODE=UNSANDBOXED</code> means workflow code is not isolated. Do not
-              run untrusted workflows or expose the platform publicly until sandboxing is implemented
-              and verified.
+              <code>AP_EXECUTION_MODE=UNSANDBOXED</code> means workflow code is not isolated. The
+              worker shares database credentials, encryption/JWT secrets, the network and cache volume.
+              Use only with a trusted single organization; do not run untrusted workflows or expose the
+              platform publicly until sandboxing is implemented and verified.
             </p>
           </div>
           <div class="edition-card" style="border-left: 3px solid #EF4444;">
-            <h3>No pre-first-account registration lock</td>
+            <h3>No pre-first-account registration lock</h3>
             <p>
               Before the first account is created, anyone who can reach the sign-up page can become
               the owner. Complete sign-up immediately after deploy.
             </p>
           </div>
-          <div class="edition-card" style="border-left: 3px solid #EF4444;">
-            <h3>Container runs as root</h3>
+          <div class="edition-card" style="border-left: 3px solid #10B981;">
+            <h3>Container runs as non-root user</h3>
             <p>
-              The Dockerfile runtime stage has no <code>USER</code> directive and runs as the upstream
-              image default (root). Non-root execution should be added where compatible with upstream.
+              The runtime image runs as the <code>node</code> user (uid 1000), with the shared cache
+              directory chowned to that user. This limits, but does not eliminate, the blast radius of
+              unsandboxed workflow code.
             </p>
           </div>
           <div class="edition-card" style="border-left: 3px solid #EF4444;">
-            <h3>No image vulnerability scanning</td>
+            <h3>Vulnerability findings and unexecuted release scan</h3>
             <p>
-              Container security scanning is prepared in the GitHub Actions pipeline but not yet
-              executed. Images have not been published to Docker Hub.
+              The GitHub Actions release workflow includes a blocking Trivy scan before publication,
+              but the pipeline has not run and images remain unpublished. The local pre-release Trivy
+              scan reports fixable HIGH/CRITICAL advisories in the pinned upstream base image and
+              bundled dependencies; public image publication is blocked until those are addressed and
+              the scan gate passes.
             </p>
           </div>
         </div>
@@ -152,7 +158,7 @@
         <h2>Safe configuration checklist</h2>
         <ul style="margin: 1rem 0 1rem 1.5rem; line-height: 1.8;">
           <li>Generate unique <code>AP_ENCRYPTION_KEY</code>, <code>AP_JWT_SECRET</code>, and <code>AP_POSTGRES_PASSWORD</code> per installation.</li>
-          <li>Never commit <code>.env</code> or share secrets between installations.</li>
+          <li>Never commit <code>.env</code> or share secrets between installations; restrict it with <code>chmod 600 .env</code>.</li>
           <li>Set <code>AP_FRONTEND_URL</code> to the exact public URL users visit.</li>
           <li>Keep <code>AP_POSTHOG_PROJECT_TOKEN</code> blank unless you explicitly opt in to telemetry.</li>
           <li>Run Caddy (or equivalent) for HTTPS termination in production.</li>

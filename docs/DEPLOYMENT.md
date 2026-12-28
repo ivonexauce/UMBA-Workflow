@@ -50,7 +50,7 @@ Before pointing DNS at the VPS, verify the stack on `127.0.0.1` only:
 3. Confirm the app binds to `127.0.0.1` only:
    ```bash
    docker compose ps --format "{{.Name}} {{.Ports}}"
-   # app should show: 127.0.0.1:8080->80/tcp
+   # app should show: 127.0.0.1:<AP_PORT>->80/tcp (default 8080)
    # postgres, redis and worker should show NO host port mapping
    ```
 4. Confirm database and Redis ports are not publicly exposed:
@@ -76,6 +76,7 @@ cd UMBA-Workflow
 git checkout feature/umba-workflow-rebrand   # staging branch; do not merge to main
 
 cp .env.example .env
+chmod 600 .env
 ```
 
 ### 2. Generate secrets in `.env`
@@ -92,7 +93,7 @@ Edit `.env` and set:
 - `AP_POSTGRES_PASSWORD=<strong password>`
 - `AP_ENCRYPTION_KEY=<32 hex chars>`
 - `AP_JWT_SECRET=<32 hex chars>`
-- `AP_PORT=8080` (host publish port only: the app is published on `127.0.0.1:8080` and listens on port `80` inside the container; Compose overrides `AP_PORT=80` for the container processes)
+- `AP_PORT=8080` (host publish port only: the app is published on `127.0.0.1:${AP_PORT:-8080}` and listens on port `80` inside the container; Compose overrides `AP_PORT=80` for the container processes. If you change `AP_PORT`, update the Caddy upstream port and `AP_FRONTEND_URL` to match)
 
 Optional SMTP (only needed for email verification / password reset / invites):
 
@@ -105,7 +106,7 @@ Optional SMTP (only needed for email verification / password reset / invites):
 docker compose up -d --build
 ```
 
-The app container is published on `127.0.0.1:8080:80` (localhost only, not exposed to the public internet directly).
+The app container is published on `127.0.0.1:${AP_PORT:-8080}:80` (localhost only, not exposed to the public internet directly; default `8080`).
 
 ### 4. Put HTTPS in front
 
@@ -118,7 +119,7 @@ workflow.umbaconsulting.com {
 }
 ```
 
-Run Caddy on the host (outside Compose) or as a separate Compose service. The example `deploy/Caddyfile` proxies to `127.0.0.1:8080`.
+Run Caddy on the host (outside Compose) or as a separate Compose service. The example `deploy/Caddyfile` proxies to `127.0.0.1:8080`. If you change `AP_PORT`, update the Caddy upstream port, `deploy/Caddyfile`, and `AP_FRONTEND_URL`.
 
 ### 5. Owner setup — prevent public registration before you create the owner
 
@@ -162,6 +163,10 @@ project, and `AP_TELEMETRY_ENABLED=false` disables the server fallback. To opt
 in later, supply your own PostHog project token and enable product telemetry
 in the platform admin settings.
 
+Disabling product telemetry does not make the instance fully offline: the
+upstream runtime still synchronizes the piece catalog with Activepieces cloud
+and loads some CDN assets. Restrict egress at the host/firewall if needed.
+
 ## Persistent storage
 
 Named Docker volumes:
@@ -179,13 +184,18 @@ Containers can be recreated without losing workflows or connections.
 ```
 
 This stops the app/worker, dumps the PostgreSQL database, archives the named
-volumes, and restarts the stack. Archives are written to `backups/` with a
+volumes, and restarts the stack (an `EXIT` trap restarts stopped services if a
+step fails). Archives are written with mode `0600` to `backups/` with a
 timestamp, e.g. `umba-workflow-20261227-120000.sql.gz` plus one tar per named
-volume. Copy the archives off the server and test restores periodically.
+volume. Backup archives contain credentials/data: keep them private, encrypt
+copies sent off-server, and test restores periodically into an isolated
+instance. See [`BACKUP_AND_RESTORE.md`](BACKUP_AND_RESTORE.md) for options
+(including `-f docker-compose.student.yml` and `--no-stop`) and restore steps.
 
 ### Restore
 
-Restore the database dump with the stack running but app/worker stopped:
+Follow [`BACKUP_AND_RESTORE.md`](BACKUP_AND_RESTORE.md). Restore the database
+dump with the stack running but app/worker stopped:
 
 ```bash
 # Load the values from .env
@@ -198,22 +208,10 @@ gunzip -c backups/umba-workflow-<timestamp>.sql.gz \
 docker compose start app worker
 ```
 
-For a full volume restore (for example after moving to a new server), stop all
-services first, then extract each archived volume into its named volume:
-
-```bash
-docker compose down
-docker run --rm -v umba_workflow_postgres_data:/target \
-  -v "$(pwd)/backups":/backup alpine \
-  sh -c 'rm -rf /target/* && tar xzf /backup/umba-workflow-<timestamp>-postgres_data.tar.gz -C /target'
-docker run --rm -v umba_workflow_redis_data:/target \
-  -v "$(pwd)/backups":/backup alpine \
-  sh -c 'rm -rf /target/* && tar xzf /backup/umba-workflow-<timestamp>-redis_data.tar.gz -C /target'
-docker run --rm -v umba_workflow_cache:/target \
-  -v "$(pwd)/backups":/backup alpine \
-  sh -c 'rm -rf /target/* && tar xzf /backup/umba-workflow-<timestamp>-cache.tar.gz -C /target'
-docker compose up -d
-```
+For a full volume restore, stop all services and extract each archive into
+its actual named volume (the backup doc shows how to verify volume names and
+isolated restore testing). Never overwrite an existing production database
+without testing the restore first.
 
 The database dump is enough to restore flows, connections, users, tables and
 run history on the same deployment. Volume archives also cover filesystem
@@ -225,14 +223,17 @@ isolated instance first (different port / fresh database), e.g.:
 ```bash
 docker run --rm --name umba-restore-test-pg -e POSTGRES_PASSWORD=restoretest \
   -p 127.0.0.1:55432:5432 -d pgvector/pgvector:0.8.0-pg16
-docker exec umba-restore-test-pg psql -U postgres -c "CREATE DATABASE umba_restore_test;"
+docker exec umba-restore-test-pg psql -U postgres \
+  -c "CREATE ROLE umba_workflow LOGIN;" \
+  -c "CREATE DATABASE umba_restore_test;"
 gunzip -c backups/umba-workflow-<timestamp>.sql.gz \
   | docker exec -i umba-restore-test-pg psql -U postgres -d umba_restore_test
 ```
 
 ### Rollback
 
-To roll back a bad update, redeploy the previous image/commit:
+To roll back a bad update, take a backup, redeploy the previous commit/image,
+and assess migration reversibility:
 
 ```bash
 git checkout <previous-commit>
@@ -240,12 +241,13 @@ docker compose up -d --build
 ```
 
 Named volumes persist data across rollbacks. If a migration was applied, roll
-back the code first and assess whether data migration is reversible before
-restoring volumes from a pre-update backup.
+back the code first and restore the pre-update database dump if needed. For
+production-image deployments see [`PRODUCTION_DEPLOYMENT.md`](PRODUCTION_DEPLOYMENT.md).
 
 ## Updates
 
 ```bash
+./scripts/backup.sh
 git pull
 docker compose up -d --build
 ```
@@ -259,6 +261,8 @@ Named volumes persist data across updates.
 - The app is self-hosted software — there is no hosted UMBA Workflow service
 - The upstream `THEME` flag still seeds Activepieces defaults server-side; the
   web UI normalizes them to UMBA at runtime
-- Upstream CDN piece icon URLs (`cdn.activepieces.com/pieces/...`) and OAuth
-  cloud endpoints (`secrets.activepieces.com`) remain functional exceptions
+- Upstream CDN piece icon URLs (`cdn.activepieces.com/pieces/...`), OAuth
+  cloud endpoints (`secrets.activepieces.com`), and upstream piece catalog
+  synchronization remain outbound network dependencies even when product
+  telemetry is disabled
 - DNS is not changed by this repository — you manage your own domain

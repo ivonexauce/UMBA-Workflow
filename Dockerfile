@@ -85,9 +85,9 @@ COPY deploy/emails/ /usr/src/app/packages/server/api/src/assets/emails/
 # app and worker can write to it when the container runs as `node`.
 RUN mkdir -p /usr/src/app/cache && chown -R node:node /usr/src/app/cache
 
-# Health check: the app serves /api/v1/health on port 80.
-HEALTHCHECK --interval=15s --timeout=5s --retries=10 --start-period=90s \
-  CMD curl -fsS http://localhost:80/api/v1/health || exit 1
+# Health check: keep the upstream worker-aware HEALTHCHECK. It exits 0 for
+# AP_CONTAINER_TYPE=WORKER and probes /api/v1/health on AP_PORT (Compose sets
+# AP_PORT=80) for the app.
 
 # Run as the non-root `node` user (uid 1000). The upstream image provides
 # this user. tini (the upstream entrypoint) handles signal forwarding and

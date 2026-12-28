@@ -71,7 +71,7 @@
           </div>
           <div class="stat">
             <div class="stat-value">ARM64 + AMD64</div>
-            <div class="stat-label">Multi-arch ready</div>
+            <div class="stat-label">Build targets (ARM64 tested)</div>
           </div>
           <div class="stat">
             <div class="stat-value">127.0.0.1</div>
@@ -89,7 +89,7 @@
         <code>docker compose up -d --build</code> to build and run from source. See the
         <a href="docker.html">Docker deployment page</a> for details.
       </div>
-    </section>
+    </div>
 
     <!-- Features -->
     <section id="features" class="section section-alt">
@@ -218,9 +218,9 @@
               <li>Requirements: Docker Desktop, ~4 GB memory</li>
               <li>Download deployment configuration from GitHub</li>
               <li>Create environment configuration from <code>.env.example</code></li>
-              <li>Start with <code>docker compose -f docker-compose.student.yml up -d</code></li>
+              <li>Start with <code>docker compose -f docker-compose.student.yml up -d --build</code></li>
               <li>Open <code>http://localhost:8080</code> in your browser</li>
-              <li>Stop and remove safely with <code>docker compose down</code></li>
+              <li>Stop safely with <code>docker compose -f docker-compose.student.yml down</code></li>
             </ul>
             <a href="student.html" class="btn btn-outline" style="width: 100%;">Student Installation Guide</a>
           </div>

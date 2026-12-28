@@ -1,7 +1,7 @@
 # Backup and Restore — UMBA Workflow
 
 **Script:** `scripts/backup.sh`  
-**Status:** Tested locally
+**Status:** Backup creation, archive permissions/integrity, failure cleanup/restart, and SQL dump restore into a disposable PostgreSQL instance were tested locally in an isolated Student Edition stack (2026-12-28, macOS ARM64). Full-volume restore and `--no-stop` mode were reviewed but not executed; see the caveats below.
 
 ## Backup
 
@@ -9,22 +9,62 @@
 ./scripts/backup.sh
 ```
 
-This stops the app/worker, dumps the PostgreSQL database, archives the
-named volumes, and restarts the stack. Archives are written to `backups/`
-with a timestamp:
+By default the script:
+
+1. Stops the app and worker containers.
+2. Takes a consistent PostgreSQL `pg_dump` into a gzip archive.
+3. Stops PostgreSQL and Redis, then archives the actual named volumes mounted
+   at `/var/lib/postgresql/data`, `/data`, and `/usr/src/app/cache`.
+4. Restarts the stack with `docker compose up -d`.
+5. Removes incomplete archive files if any step fails and uses an `EXIT` trap
+   to restart a stopped stack even on failure.
+6. Writes archives with mode `0600` inside the backup directory (`0700`).
+
+Archives are written to `backups/` with a timestamp:
 
 - `umba-workflow-<timestamp>.sql.gz` — PostgreSQL database dump
 - `umba-workflow-<timestamp>-postgres_data.tar.gz` — PostgreSQL volume
 - `umba-workflow-<timestamp>-redis_data.tar.gz` — Redis volume
 - `umba-workflow-<timestamp>-cache.tar.gz` — App cache volume
 
-Use `--no-stop` to skip stopping app/worker before the dump.
+Volume names are discovered from the running Compose containers, so the
+script works with the base, production, and Student stacks without hardcoded
+volume names.
 
-Copy archives off the server and test restores periodically.
+### Options
+
+```bash
+# Target the Student stack (isolated umba_workflow_student_* volumes)
+./scripts/backup.sh --compose-file docker-compose.student.yml
+
+# Target the production Compose file
+./scripts/backup.sh -f docker-compose.production.yml
+
+# Custom backup directory (created with mode 0700)
+UMBA_BACKUP_DIR=/secure/umba-backups ./scripts/backup.sh
+
+# Do not stop services (see consistency warning below)
+./scripts/backup.sh --no-stop
+```
+
+`--no-stop` keeps services running. The SQL dump is still a consistent
+`pg_dump`, but the raw PostgreSQL/Redis volume archives are live filesystem
+snapshots and may not be transactionally consistent; prefer the SQL dump for
+database restores.
+
+### Confidentiality
+
+Backups contain the database (including encrypted connection credentials and
+configuration) and volume contents. Keep the backup directory private, copy
+archives off-server, encrypt them at rest, and restrict access. The script
+does not encrypt archives itself.
 
 ## Restore — database only
 
-Restore the database dump with the stack running but app/worker stopped:
+Restore the database dump with the stack running but app/worker stopped.
+Use the Compose file that matches the target stack.
+
+Base stack (default `docker-compose.yml`):
 
 ```bash
 set -a; . ./.env; set +a
@@ -35,43 +75,84 @@ gunzip -c backups/umba-workflow-<timestamp>.sql.gz \
 docker compose start app worker
 ```
 
-## Restore — full volume
-
-For a full volume restore (e.g. after moving to a new server):
+Student stack:
 
 ```bash
+set -a; . ./.env; set +a
+docker compose -f docker-compose.student.yml stop app worker
+gunzip -c backups/umba-workflow-<timestamp>.sql.gz \
+  | docker compose -f docker-compose.student.yml exec -T postgres psql \
+      -U "$AP_POSTGRES_USERNAME" -d "$AP_POSTGRES_DATABASE"
+docker compose -f docker-compose.student.yml start app worker
+```
+
+Production stack: use the same Student commands with
+`-f docker-compose.production.yml`.
+
+## Restore — full volume
+
+For a full volume restore (e.g. after moving to a new server), stop all
+services first, then extract each archived volume into its actual named
+volume. The commands below assume the base/production stack and its volumes;
+for Student, replace the `docker compose` calls with
+`docker compose -f docker-compose.student.yml`, replace the `-v` volume names
+with the Student names, and do not mix Student and main volumes. Full-volume
+restore was not executed during the pre-release audit; verify on a disposable
+copy first.
+
+```bash
+# Show volume names for the running stack before stopping it
+docker compose ps -q app \
+  | xargs docker inspect --format '{{range .Mounts}}{{.Destination}} -> {{.Name}}{{"\n"}}{{end}}'
+# Base/production stack: umba_workflow_postgres_data, umba_workflow_redis_data, umba_workflow_cache
+# Student stack: umba_workflow_student_postgres_data, umba_workflow_student_redis_data, umba_workflow_student_cache
+
 docker compose down
 docker run --rm -v umba_workflow_postgres_data:/target \
-  -v "$(pwd)/backups":/backup alpine \
-  sh -c 'rm -rf /target/* && tar xzf /backup/umba-workflow-<timestamp>-postgres_data.tar.gz -C /target'
+  -v "$(pwd)/backups":/backup:ro alpine \
+  sh -c 'find /target -mindepth 1 -delete && tar xzf /backup/umba-workflow-<timestamp>-postgres_data.tar.gz -C /target'
 docker run --rm -v umba_workflow_redis_data:/target \
-  -v "$(pwd)/backups":/backup alpine \
-  sh -c 'rm -rf /target/* && tar xzf /backup/umba-workflow-<timestamp>-redis_data.tar.gz -C /target'
+  -v "$(pwd)/backups":/backup:ro alpine \
+  sh -c 'find /target -mindepth 1 -delete && tar xzf /backup/umba-workflow-<timestamp>-redis_data.tar.gz -C /target'
 docker run --rm -v umba_workflow_cache:/target \
-  -v "$(pwd)/backups":/backup alpine \
-  sh -c 'rm -rf /target/* && tar xzf /backup/umba-workflow-<timestamp>-cache.tar.gz -C /target'
+  -v "$(pwd)/backups":/backup:ro alpine \
+  sh -c 'find /target -mindepth 1 -delete && tar xzf /backup/umba-workflow-<timestamp>-cache.tar.gz -C /target'
 docker compose up -d
 ```
 
 ## Restore into an isolated instance (recommended test)
 
-Never overwrite an existing production database. Test restores into an
-isolated instance first:
+**Never overwrite an existing production database.** Test restores into an
+isolated disposable instance first:
 
 ```bash
 docker run --rm --name umba-restore-test-pg -e POSTGRES_PASSWORD=restoretest \
   -p 127.0.0.1:55432:5432 -d pgvector/pgvector:0.8.0-pg16
-docker exec umba-restore-test-pg psql -U postgres -c "CREATE DATABASE umba_restore_test;"
+docker exec umba-restore-test-pg psql -U postgres \
+  -c "CREATE ROLE umba_workflow LOGIN;" \
+  -c "CREATE DATABASE umba_restore_test;"
 gunzip -c backups/umba-workflow-<timestamp>.sql.gz \
   | docker exec -i umba-restore-test-pg psql -U postgres -d umba_restore_test
 docker stop umba-restore-test-pg && docker rm umba-restore-test-pg
 ```
 
+The dump contains `OWNER TO` statements for the configured database role
+(`AP_POSTGRES_USERNAME`, default `umba_workflow`); create that role in the
+test instance first (or expect non-fatal owner errors). Clean up the test
+container even if the restore command fails.
+
 ## Rollback
+
+Base/Student source-built stacks can roll back code and rebuild:
 
 ```bash
 git checkout <previous-commit>
-docker compose up -d --build
+docker compose [ -f <compose-file> ] up -d --build
 ```
 
-Named volumes persist data across rollbacks.
+Production image deployments roll back by changing `UMBA_IMAGE` (or the
+pinned image tag) back to the previous published version and running
+`docker compose -f docker-compose.production.yml up -d`. Named volumes persist
+data across rollbacks. Database migrations may be forward-only: take a backup
+before upgrades and restore the pre-update database dump if a rollback cannot
+be applied safely. See [`PRODUCTION_DEPLOYMENT.md`](PRODUCTION_DEPLOYMENT.md).
