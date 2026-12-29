@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing release tag to build (e.g. v0.1.0)'
+        description: 'Release tag (required for publish; also used as the dry-run tag label)'
         required: true
         default: 'v0.1.0'
+        type: string
+      ref:
+        description: 'Git ref (branch, tag, or SHA) to build for a dry run. Only allowed when publish is unchecked.'
+        required: false
+        default: ''
         type: string
       publish:
         description: 'Push images to Docker Hub (leave unchecked for a dry run)'
@@ -45,14 +50,17 @@ jobs:
       publish: ${{ steps.meta.outputs.publish }}
       platforms: ${{ steps.meta.outputs.platforms }}
       tags: ${{ steps.meta.outputs.tags }}
+      checkout_ref: ${{ steps.meta.outputs.checkout_ref }}
       sha: ${{ steps.release-sha.outputs.sha }}
     steps:
-      - name: Validate tag format and compute image tags
+      - name: Validate tag format, inputs and checkout ref
         id: meta
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GIT_REF: ${{ github.ref }}
           INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_REF: ${{ github.event.inputs.ref }}
           INPUT_PUBLISH: ${{ github.event.inputs.publish }}
           INPUT_PLATFORMS: ${{ github.event.inputs.platforms }}
           REF_NAME: ${{ github.ref_name }}
@@ -60,6 +68,10 @@ jobs:
           set -euo pipefail
 
           TAG="${INPUT_TAG:-$REF_NAME}"
+          if [ -z "$TAG" ]; then
+            echo "::error::A release tag is required."
+            exit 1
+          fi
           if ! printf '%s' "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|student))?$'; then
             echo "::error::Invalid tag format: $TAG. Use vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-beta|rc|student"
             exit 1
@@ -74,12 +86,47 @@ jobs:
               ;;
           esac
 
+          INPUT_REF="${INPUT_REF:-}"
+          CHECKOUT_REF=""
           if [ "${EVENT_NAME:-}" = "push" ]; then
+            # Tag pushes are the only automatic publish path.
+            if [ "${GIT_REF:-}" = "" ] || [ "${GIT_REF#refs/tags/}" = "$GIT_REF" ]; then
+              echo "::error::Publish push events must be tag pushes (v*)."
+              exit 1
+            fi
+            TAG="${REF_NAME}"
             PUBLISH="true"
-          elif [ "${INPUT_PUBLISH:-false}" = "true" ]; then
-            PUBLISH="true"
+            CHECKOUT_REF="${GIT_REF}"
           else
-            PUBLISH="false"
+            if [ "${INPUT_PUBLISH:-false}" = "true" ]; then
+              PUBLISH="true"
+            else
+              PUBLISH="false"
+            fi
+            if [ "$PUBLISH" = "true" ]; then
+              if [ -n "$INPUT_REF" ]; then
+                echo "::error::The ref input is only allowed for a dry run (publish=false)."
+                exit 1
+              fi
+              CHECKOUT_REF="refs/tags/${TAG}"
+            elif [ -n "$INPUT_REF" ]; then
+              if ! printf '%s' "$INPUT_REF" | grep -qE '^[A-Za-z0-9][A-Za-z0-9._/-]*$'; then
+                echo "::error::Invalid dry-run ref: $INPUT_REF"
+                exit 1
+              fi
+              case "$INPUT_REF" in
+                *..*|*//*)
+                  echo "::error::Invalid dry-run ref: $INPUT_REF"
+                  exit 1
+                  ;;
+              esac
+              CHECKOUT_REF="$INPUT_REF"
+            else
+              # Dry run without an explicit ref: build the ref that triggered
+              # the dispatch (for workflow_dispatch, github.ref is the branch
+              # or tag selected in the UI; no release tag is required).
+              CHECKOUT_REF="${GIT_REF}"
+            fi
           fi
 
           VERSION="${TAG#v}"
@@ -107,6 +154,7 @@ jobs:
             echo "is_prerelease=${IS_PRERELEASE}"
             echo "publish=${PUBLISH}"
             echo "platforms=${PLATFORMS}"
+            echo "checkout_ref=${CHECKOUT_REF}"
             echo "tags<<EOF"
             printf '%s\n' "$TAGS"
             echo "EOF"
@@ -114,15 +162,35 @@ jobs:
 
           echo "Release tag: $TAG"
           echo "Publish requested: $PUBLISH"
+          echo "Checkout ref: $CHECKOUT_REF"
           echo "Platforms: $PLATFORMS"
           printf 'Image tags:\n%s\n' "$TAGS"
 
-      - name: Checkout release tag
+      - name: Checkout release/dry-run ref
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+          ref: ${{ steps.meta.outputs.checkout_ref }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Verify release tag exists and matches checked-out commit
+        if: steps.meta.outputs.publish == 'true'
+        shell: bash
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}" >/dev/null; then
+            echo "::error::Release tag refs/tags/${TAG} does not exist; publish is blocked."
+            exit 1
+          fi
+          TAG_SHA="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+          HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$TAG_SHA" != "$HEAD_SHA" ]; then
+            echo "::error::Checked-out commit ${HEAD_SHA} does not match release tag ${TAG} (${TAG_SHA})."
+            exit 1
+          fi
+          echo "Release tag ${TAG} verified at commit ${HEAD_SHA}."
 
       - name: Resolve release commit
         id: release-sha
@@ -135,10 +203,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout release tag
+      - name: Checkout release/dry-run ref
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+          ref: ${{ needs.validate.outputs.checkout_ref }}
           persist-credentials: false
 
       - name: Install Bun
@@ -175,10 +243,10 @@ jobs:
     outputs:
       scan_passed: ${{ steps.scan.outputs.passed }}
     steps:
-      - name: Checkout release tag
+      - name: Checkout release/dry-run ref
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+          ref: ${{ needs.validate.outputs.checkout_ref }}
           persist-credentials: false
 
       - name: Set up Docker Buildx
@@ -206,6 +274,7 @@ jobs:
             -v "$PWD/scan-results:/scan" \
             aquasec/trivy:0.70.0 image \
               --scanners vuln \
+              --timeout 30m \
               --severity HIGH,CRITICAL \
               --ignore-unfixed \
               --exit-code 1 \
@@ -229,15 +298,15 @@ jobs:
           retention-days: 14
 
   publish:
-    name: Build multi-arch image (dry run or publish)
+    name: Build multi-arch artifacts (dry run or publish)
     needs: [validate, test, build-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout release tag
+      - name: Checkout release/dry-run ref
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+          ref: ${{ needs.validate.outputs.checkout_ref }}
           persist-credentials: false
 
       - name: Set up QEMU
@@ -254,15 +323,21 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build (and publish only when explicitly approved)
+      - name: Prepare dry-run output directory
+        if: needs.validate.outputs.publish != 'true'
+        run: mkdir -p dist
+
+      - name: Build multi-arch OCI archive (dry run)
+        if: needs.validate.outputs.publish != 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: ${{ needs.validate.outputs.platforms }}
-          push: ${{ needs.validate.outputs.publish == 'true' }}
+          push: false
           tags: ${{ needs.validate.outputs.tags }}
-          provenance: ${{ needs.validate.outputs.publish == 'true' }}
-          sbom: ${{ needs.validate.outputs.publish == 'true' }}
+          outputs: type=oci,dest=dist/umba-workflow-oci.tar
+          provenance: mode=max
+          sbom: true
           labels: |
             org.opencontainers.image.title=UMBA Workflow
             org.opencontainers.image.description=Self-hosted visual workflow automation
@@ -274,9 +349,65 @@ jobs:
           cache-from: type=gha,scope=multiarch
           cache-to: type=gha,mode=max,scope=multiarch
 
-      - name: Summary
+      - name: Verify OCI archive, SBOM, provenance and checksums (dry run)
+        if: needs.validate.outputs.publish != 'true'
+        shell: bash
+        env:
+          PLATFORMS: ${{ needs.validate.outputs.platforms }}
         run: |
+          set -euo pipefail
+          ARCHIVE="dist/umba-workflow-oci.tar"
+          ls -lh "$ARCHIVE"
+          python3 scripts/verify-oci-artifact.py "$ARCHIVE" \
+            --platforms "$PLATFORMS" \
+            --report dist/oci-verification.json \
+            --extract-dir dist/attestations
+          sha256sum "$ARCHIVE" | tee dist/umba-workflow-oci.tar.sha256
+          sha256sum -c dist/umba-workflow-oci.tar.sha256
+          echo "Verified dry-run OCI archive checksum: $(cat dist/umba-workflow-oci.tar.sha256)"
+
+      - name: Build and push multi-arch image (publish)
+        if: needs.validate.outputs.publish == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ needs.validate.outputs.platforms }}
+          push: true
+          tags: ${{ needs.validate.outputs.tags }}
+          provenance: mode=max
+          sbom: true
+          labels: |
+            org.opencontainers.image.title=UMBA Workflow
+            org.opencontainers.image.description=Self-hosted visual workflow automation
+            org.opencontainers.image.url=https://workflow.umbaconsulting.com
+            org.opencontainers.image.source=https://github.com/ivonexauce/UMBA-Workflow
+            org.opencontainers.image.version=${{ needs.validate.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.validate.outputs.sha }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha,scope=multiarch
+          cache-to: type=gha,mode=max,scope=multiarch
+
+      - name: Upload dry-run verification artifacts
+        if: needs.validate.outputs.publish != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dryrun-verification-${{ needs.validate.outputs.tag }}
+          path: |
+            dist/umba-workflow-oci.tar.sha256
+            dist/oci-verification.json
+            dist/attestations/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
           echo "### UMBA Workflow release" >> "$GITHUB_STEP_SUMMARY"
           echo "- Tag: \`${{ needs.validate.outputs.tag }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Publish: \`${{ needs.validate.outputs.publish }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Platforms: \`${{ needs.validate.outputs.platforms }}\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ needs.validate.outputs.publish }}" != "true" ]; then
+            echo "- Dry run: OCI archive verified on the runner (multi-arch, SBOM + SLSA provenance attestations, SHA-256 checksum). Checksum, verification report and extracted attestations uploaded as \`dryrun-verification-${{ needs.validate.outputs.tag }}\`." >> "$GITHUB_STEP_SUMMARY"
+          fi

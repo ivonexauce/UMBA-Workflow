@@ -75,6 +75,30 @@ FROM ${AP_BASE_IMAGE}
 
 WORKDIR /usr/src/app
 
+# Phase 2 security remediation: update Debian packages in the pinned upstream
+# base image and replace vulnerable global/runtime npm tooling. Versions are
+# pinned and the release workflow's blocking Trivy scan verifies the result.
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+# Remove the upstream global esbuild 0.25.0 (vulnerable Go stdlib) in its own
+# layer so the base-image binary is hidden by a whiteout before the fixed
+# release is installed in the next layer.
+RUN rm -rf /usr/local/lib/node_modules/esbuild /usr/local/bin/esbuild
+RUN npm install -g --no-fund --no-audit npm@12.2.3 esbuild@0.28.2 \
+    && npm cache clean --force
+
+# Replace vulnerable packages inside the upstream Bun isolated store with
+# fixed, integrity-verified releases, copy the upstream fixed esbuild 0.28.1
+# store entries into use, and patch npm's tar 7.x call sites for tar 8.2.3
+# (see scripts/patch-runtime-dependencies.sh).
+COPY scripts/patch-runtime-dependencies.sh /tmp/patch-runtime-dependencies.sh
+RUN chmod 0755 /tmp/patch-runtime-dependencies.sh \
+    && /tmp/patch-runtime-dependencies.sh \
+    && rm -f /tmp/patch-runtime-dependencies.sh
+
 # Replace the upstream web bundle with the UMBA Workflow build and install the
 # branded email templates used by the SMTP sender.
 RUN rm -rf /usr/src/app/dist/packages/web
