@@ -63,7 +63,7 @@
             <tr>
               <td><code>0.1.0</code></td>
               <td>First stable release</td>
-              <td><span style="color: var(--text-muted);">Prepared — not published</span></td>
+              <td><span style="color: var(--text-muted);">Dry-run passed — not published</span></td>
             </tr>
             <tr>
               <td><code>latest</code></td>
@@ -100,15 +100,17 @@
 
         <h2>How releases are built</h2>
         <p>
-          The GitHub Actions pipeline (prepared, not executed) runs the Tailwind class check, focused
-          unit tests, the production web build, an AMD64 image build and a blocking Trivy
-          vulnerability scan. On a tag push or an explicitly approved manual dispatch it then builds
-          AMD64 and ARM64 images, publishes the versioned tag and generates provenance and SBOM
-          attestations. Manual dispatch defaults to a dry run that publishes nothing. <code>latest</code>
-          is published only from a stable <code>vX.Y.Z</code> tag. The pipeline has not been executed in
-          CI yet, and the local pre-release Trivy scan currently reports fixable HIGH/CRITICAL advisories
-          in the pinned upstream image and dependencies, so publication is blocked until the scan gate
-          passes.
+          The GitHub Actions pipeline runs the Tailwind class check, focused unit tests, the
+          production web build, an AMD64 image build and a blocking Trivy vulnerability scan. It then
+          builds a multi-arch (AMD64 + ARM64) OCI archive with SPDX SBOM and SLSA provenance
+          attestations and verifies the artifact, blobs, platforms, and checksums. Manual dispatch
+          defaults to a dry run that logs in nowhere and publishes nothing. On an approved tag push or
+          explicit <code>publish=true</code> dispatch it pushes to Docker Hub; <code>latest</code> is
+          published only from a stable <code>vX.Y.Z</code> tag. Phase 2 (2026-12-30) exercised the
+          dry run in CI (run <code>52704905087</code>): all four jobs passed, the blocking Trivy gate
+          reported 0 fixable HIGH/CRITICAL findings (baseline: 224), and no image was published.
+          Publication remains blocked pending workflow sandboxing, AMD64 runtime validation, a
+          publish-path rehearsal, and a new independent pre-release audit.
         </p>
         <div class="command-block">
           <span class="command-label">Build locally (equivalent)</span>

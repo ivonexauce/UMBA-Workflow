@@ -2,20 +2,54 @@
 
 **Image:** `ivonexauceumba/umba-workflow` (not yet published to Docker Hub)
 **Base:** `ghcr.io/activepieces/activepieces:0.95.0`
-**Architectures:** AMD64 (x86_64), ARM64 (aarch64) build support; local runtime validation so far is ARM64 only (AMD64 image build/scan prepared in CI, runtime validation pending)
-**Status:** Built locally; not published
+**Architectures:** AMD64 (x86_64) and ARM64 (aarch64). Local runtime validation is ARM64 only; CI dry-run builds and scans AMD64 and builds the multi-arch OCI archive. AMD64 runtime E2E is still pending.
+**Status:** Phase 2 image built and scanned locally (0 fixable HIGH/CRITICAL); not published
 
 ## Image architecture
 
 The Dockerfile is a multi-stage build:
 
-1. **web-build** — Node.js 24 + Bun 1.5.0 build stage. Fetches the Enterprise
-   embed SDK from upstream tag 0.95.0 (not committed), installs workspace
-   dependencies, and builds the UMBA-branded web bundle.
+1. **web-build** — Node.js 24 + Bun 1.5.0 build stage, pinned to
+   `$BUILDPLATFORM` because the bundle is static and architecture-independent
+   (avoids running Bun/Angular under QEMU for ARM64 builds). Fetches the
+   Enterprise embed SDK from upstream tag 0.95.0 (not committed), installs
+   workspace dependencies, and builds the UMBA-branded web bundle.
 2. **runtime** — Overlays the web bundle and branded email templates onto the
    pinned upstream `activepieces:0.95.0` image. Runs as the non-root `node`
-   user. Inherits the upstream worker-aware health check; the app is probed
+   user. Applies OS security updates and runs
+   `scripts/patch-runtime-dependencies.sh`, which upgrades the global npm CLI,
+   patches vulnerable transitive `tar` call sites/overlays, fixes
+   `esbuild`, updates vulnerable `.bun` transitive packages where safe,
+   verifies the runtime dependency tree, and fails the build if verification
+   fails. Inherits the upstream worker-aware health check; the app is probed
    on `/api/v1/health` and worker mode exits successfully.
+
+### Phase 2 vulnerability remediation
+
+- **Baseline (pre-Phase 2):** Trivy 0.70.0 `--severity HIGH,CRITICAL
+  --ignore-unfixed` reported **224** fixable findings (7 CRITICAL, 217 HIGH)
+  in the pinned upstream runtime image and bundled dependencies.
+- **Remediation:** OS `apt-get upgrade`; global `npm@12.2.3` plus an overlay
+  `tar@8.2.3`; removal of the stray global `esbuild` and fixed `esbuild@0.28.2`;
+  replacement of vulnerable `.bun` `tar` entries with `tar@8.2.3`; patched
+  `node-gyp` `tar` call sites; repointed `.bun` `esbuild@0.25.0` symlinks to the
+  existing clean `0.28.1` copies. The patch script re-verifies the tree at
+  build time.
+- **Final local scan (fresh DB, ARM64):** **0** fixable HIGH/CRITICAL
+  findings, blocking gate exit code 0. The CI dry-run AMD64 blocking Trivy
+  gate also passed with 0 findings. Unfixed and lower-severity findings are
+  outside the gate; rescan on every rebuild/upstream update.
+- **Limitation:** the remediation is an image overlay/build patch of pinned
+  upstream artifacts, not an upstream dependency upgrade. Re-validate on any
+  base image bump.
+
+## Compose hardening
+
+All repository Compose files apply read-only root filesystems, bounded `/tmp`
+tmpfs, `cap_drop: [ALL]` (minimal add-backs for Postgres/Redis),
+`no-new-privileges`, an internal backend network, and `deploy.resources.limits`.
+See [`SECURITY.md`](SECURITY.md) and
+[`reports/PHASE_2_RUNTIME_TESTS.md`](../reports/PHASE_2_RUNTIME_TESTS.md).
 
 The upstream image entrypoint (`tini -- ./docker-entrypoint.sh`) is preserved.
 It selects APP or WORKER mode based on `AP_CONTAINER_TYPE` and handles
@@ -38,7 +72,7 @@ docker build -t umba-workflow:local .
 
 | Tag | Meaning | Status |
 |-----|---------|--------|
-| `umba-workflow:local` | Locally built image | Built and tested locally |
+| `umba-workflow:local` | Locally built image | Built and tested locally (ARM64) |
 | `ivonexauceumba/umba-workflow:0.1.0` | First stable release | Not published |
 | `ivonexauceumba/umba-workflow:latest` | Latest stable | Not published |
 | `ivonexauceumba/umba-workflow:student` | Student edition | Not published |
@@ -75,17 +109,24 @@ app HTTP endpoint.
 ## Multi-arch
 
 The Dockerfile and base image have AMD64 and ARM64 manifests, and Docker
-BuildKit builds the host architecture automatically. During pre-release
-validation, runtime tests ran on ARM64; the CI workflow builds and scans
-AMD64 and builds multi-arch on publish, but AMD64 runtime has not been
-executed locally yet.
+BuildKit builds the host architecture automatically. The web-build stage is
+pinned to `$BUILDPLATFORM`; only the runtime stage is target-specific. During
+Phase 2, runtime tests ran on ARM64; the CI dry-run built and scanned the
+AMD64 image and built the multi-arch OCI archive with verified SBOM,
+provenance, and checksums. A local AMD64 Buildx build and emulated Node x64
+smoke test also succeeded, but full-stack AMD64 runtime E2E has not been
+executed locally (8 GB ARM64 host with tight memory/disk); validate AMD64
+runtime on an AMD64 host/staging before public release.
 
 ## Security limitations
 
-The container runs as non-root `node` with no Docker socket, but workflow
-execution is `UNSANDBOXED` and the pinned upstream base image currently has
-fixable HIGH/CRITICAL vulnerability scan findings. Use only for a trusted
-single organization; see [`SECURITY.md`](SECURITY.md).
+Containers run hardened per Compose (non-root `node` for app/worker, no Docker
+socket, read-only rootfs, dropped capabilities, `no-new-privileges`, internal
+backend network, resource limits), but workflow execution is `UNSANDBOXED` and
+the image still carries unfixed/lower-severity advisories outside the blocking
+`HIGH`/`CRITICAL` gate. Use only for a trusted single organization; see
+[`SECURITY.md`](SECURITY.md). Public release remains blocked pending workflow
+sandboxing, AMD64 runtime validation, and a new independent pre-release audit.
 
 ## What is NOT in the image
 

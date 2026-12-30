@@ -3,7 +3,7 @@
 **Edition:** Business (VPS self-hosting)  
 **Compose file:** `docker-compose.production.yml`  
 **Domain:** `workflow.umbaconsulting.com` (or your own domain)  
-**Status:** Documented; not deployed; production image tag not yet published
+**Status:** Documented; not deployed; production image tag not yet published (Phase 2 release dry-run passed 2026-12-30)
 
 ## Overview
 
@@ -175,5 +175,8 @@ restore the pre-update database dump. See [`BACKUP_AND_RESTORE.md`](BACKUP_AND_R
 
 See [`docs/SECURITY.md`](SECURITY.md) for the full security review,
 including `AP_EXECUTION_MODE=UNSANDBOXED` limitations, outbound upstream
-catalog/CDN requests, and image vulnerability scan findings that block public
-publication until resolved.
+catalog/CDN requests, container hardening, and the Phase 2 image scan status
+(0 fixable HIGH/CRITICAL findings on the local ARM64 image and CI dry-run AMD64
+image). Public publication remains blocked pending workflow sandboxing, AMD64
+runtime validation, a publish-path rehearsal, and a new independent
+pre-release audit.

@@ -143,14 +143,33 @@
               unsandboxed workflow code.
             </p>
           </div>
-          <div class="edition-card" style="border-left: 3px solid #EF4444;">
-            <h3>Vulnerability findings and unexecuted release scan</h3>
+          <div class="edition-card" style="border-left: 3px solid #10B981;">
+            <h3>Container hardening (Phase 2)</h3>
             <p>
-              The GitHub Actions release workflow includes a blocking Trivy scan before publication,
-              but the pipeline has not run and images remain unpublished. The local pre-release Trivy
-              scan reports fixable HIGH/CRITICAL advisories in the pinned upstream base image and
-              bundled dependencies; public image publication is blocked until those are addressed and
-              the scan gate passes.
+              All three Compose stacks now use read-only root filesystems, bounded <code>/tmp</code>
+              tmpfs, <code>cap_drop: [ALL]</code> (PostgreSQL and Redis retain only the minimal
+              capabilities they need), <code>no-new-privileges</code>, an internal-only backend
+              network, and CPU/memory limits.
+            </p>
+          </div>
+          <div class="edition-card" style="border-left: 3px solid #10B981;">
+            <h3>Image scan and release dry-run (Phase 2)</h3>
+            <p>
+              Phase 2 remediated fixable HIGH/CRITICAL image findings: the blocking Trivy gate
+              (<code>--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1</code>) reports 0 fixable
+              findings on the local ARM64 image and the CI dry-run AMD64 image (baseline: 224
+              findings). The GitHub Actions dry-run (run 52704905087) passed all jobs and published
+              nothing. Unfixed and lower-severity advisories remain outside the gate, and images
+              remain unpublished until public-release blockers are cleared.
+            </p>
+          </div>
+          <div class="edition-card" style="border-left: 3px solid #EF4444;">
+            <h3>Public-release blockers</h3>
+            <p>
+              Public release still requires workflow sandboxing implementation and acceptance testing
+              (design and threat model only in Phase 2), AMD64 runtime validation, a controlled
+              publish-path rehearsal, and a new independent pre-release audit. No images are
+              currently published to Docker Hub.
             </p>
           </div>
         </div>

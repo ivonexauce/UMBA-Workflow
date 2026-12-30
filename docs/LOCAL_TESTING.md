@@ -1,7 +1,7 @@
 # Local Testing — UMBA Workflow
 
 **Machine:** MacBook Air M2, Apple Silicon ARM64, 8 GB unified memory  
-**Status:** Tested locally on ARM64; AMD64 runtime NOT RUN
+**Status:** Phase 2 verified locally on ARM64 (hardening, browser, backup/restore, restart/persistence); AMD64 runtime NOT RUN (CI builds/scans AMD64 in dry-run)
 
 ## Overview
 
@@ -64,8 +64,13 @@ docker compose down
 - [x] Frontend is accessible at `http://localhost:8080`
 - [x] PostgreSQL and Redis remain private (no host ports)
 - [x] Data survives container recreation/restart (`docker compose down` then `up -d`)
-- [x] Backup and SQL restore tested in the isolated Student stack; full-volume restore and `--no-stop` were not executed
-- [x] Documentation matches implementation
+- [x] Full-volume restore, `--no-stop` backup, and restart/persistence verified in the isolated Student stack in Phase 2
+- [x] Blocking Trivy scan reports 0 fixable HIGH/CRITICAL findings (local ARM64, fresh DB)
+- [x] Compose hardening runtime checks (read-only rootfs, tmpfs, cap drop, no-new-privileges, internal network, resource limits) and code-step E2E in a disposable stack
+- [x] Interactive browser checks on the disposable Student stack (landing, unauthenticated redirect, UI sign-in, flow listing, builder)
+- [x] Release workflow dry-run passed in GitHub Actions (run 52704905087, 2026-12-30)
+- [ ] AMD64 runtime E2E (CI builds/scans AMD64; AMD64 runtime validation is pending)
+- [x] Documentation matches implementation (Phase 2)
 - [x] Working tree is clean except for intentional changes
 - [x] No secrets committed
 
@@ -85,8 +90,16 @@ concurrently. Build the image first, then run tests separately.
   a release gate
 - Passing release checks: Tailwind class check, 4 focused web test files
   (37 tests), production web build, Compose config validation, and the release
-  workflow's dry-run/scan gates (not executed in CI yet)
-- Docker images are built and tested locally on ARM64; AMD64 runtime is not
-  validated locally, and no images are published to Docker Hub
-- Workflow execution is unsandboxed and local Trivy scans report fixable
-  HIGH/CRITICAL image advisories; private/trusted pilot only
+  workflow's dry-run/scan gates (CI run 52704905087 passed)
+- Docker images are built and tested locally on ARM64; CI dry-run builds and
+  scans AMD64 and verifies the multi-arch OCI archive with SBOM/provenance.
+  AMD64 runtime is not validated locally, and no images are published to
+  Docker Hub.
+- Workflow execution is unsandboxed and the Phase 2 image passes the blocking
+  Trivy `HIGH,CRITICAL` gate with 0 fixable findings (baseline 224 remediated);
+  unfixed and lower-severity advisories remain outside the gate. Private/trusted
+  pilot only.
+- First start after an empty or older database can run a CPU/memory-intensive
+  upstream piece catalog sync; the app memory limit is 2G (worker 1G) to leave
+  room for Node's cgroup-based V8 heap. Allow time for the app health check to
+  pass and keep ~4 GB free memory for containers.

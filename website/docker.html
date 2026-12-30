@@ -72,8 +72,12 @@
         <div class="alert alert-info">
           <strong>Not yet published.</strong> The <code>latest</code>, <code>0.1.0</code>,
           <code>student</code>, and <code>beta</code> tags do not exist on Docker Hub until a
-          corresponding release has passed testing. This page will be updated when images are
-          published. Do not attempt to pull a tag that does not exist.
+          corresponding release has passed testing. Phase 2 (2026-12-30) remediated fixable
+          HIGH/CRITICAL image findings (0 remaining on the local ARM64 scan and the CI AMD64 scan),
+          hardened the Compose stacks, and passed the release workflow dry-run, but publication is
+          still blocked pending workflow sandboxing, AMD64 runtime validation, a publish-path
+          rehearsal, and a new independent pre-release audit. This page will be updated when images
+          are published. Do not attempt to pull a tag that does not exist.
         </div>
 
         <h2>Available architectures</h2>
@@ -81,8 +85,9 @@
           The Dockerfile and base image support both <strong>AMD64</strong> (x86_64) and
           <strong>ARM64</strong> (Apple Silicon, AWS Graviton), and Docker BuildKit builds the host
           architecture automatically. Local pre-release runtime validation was performed on ARM64
-          only; the CI workflow builds/scans AMD64 and builds multi-arch on publish, but AMD64 runtime
-          validation is still pending.
+          only. The Phase 2 GitHub Actions dry-run (run 52704905087) built and scanned the AMD64 image
+          (0 fixable HIGH/CRITICAL findings) and built the multi-arch OCI archive with verified SBOM,
+          provenance, and checksums; AMD64 runtime validation is still pending.
         </p>
 
         <h2>Docker Compose installation</h2>

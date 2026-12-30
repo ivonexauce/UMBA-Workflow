@@ -1,14 +1,14 @@
 # Docker Hub Release — UMBA Workflow
 
 **Repository:** `ivonexauceumba/umba-workflow`
-**Status:** Prepared, not published; pipeline not executed
+**Status:** Dry-run verified in GitHub Actions (run `52704905087`, 2026-12-30); images not published
 **Pipeline:** `.github/workflows/release.yml`
 
 ## Release tags
 
 | Tag | Meaning | Status |
 |-----|---------|--------|
-| `v0.1.0` | First stable release | Prepared — not published |
+| `v0.1.0` | First stable release | Dry-run passed — not published |
 | `latest` | Latest stable release | Not published (only after a stable `vX.Y.Z` tag) |
 | `student` | Student edition image | Not published |
 | `beta` | Pre-release testing image (`-beta` / `-rc`) | Not published |
@@ -19,13 +19,15 @@ the workflow gates, and publication is explicitly approved.
 
 ## Pipeline
 
-The GitHub Actions workflow (prepared, not executed) has four jobs:
+The GitHub Actions workflow has four jobs (dry-run executed successfully on
+2026-12-30):
 
 1. **validate** — triggers on a pushed `v*` tag or manual dispatch with a
    required `tag` input (e.g. `v0.1.0`). Validates tag format
    `vMAJOR.MINOR.PATCH` with optional `-beta`, `-rc`, or `-student`, validates
    platforms (`linux/amd64`, `linux/arm64`), checks out that tag, and computes
-   immutable version tags. Manual dispatch defaults `publish=false` (dry run).
+   immutable version tags. Manual dispatch defaults `publish=false` (dry run),
+   and a dry-run `ref` input is rejected if `publish=true`.
 2. **test** — installs Bun 1.5.0 and frozen-lockfile dependencies, fetches the
    non-committed embed SDK, runs the Tailwind class check, four focused web
    test files (37 tests), and the production web build. Full typecheck/ESLint
@@ -33,30 +35,47 @@ The GitHub Actions workflow (prepared, not executed) has four jobs:
    not pass them; see `docs/LOCAL_TESTING.md`.
 3. **build-scan** — builds a `linux/amd64` image and runs a **blocking**
    Trivy 0.70.0 vulnerability scan for fixable `HIGH`/`CRITICAL` findings
-   (`--exit-code 1`), uploading the SARIF report as an artifact.
-4. **publish** — runs only after validate, test, and build-scan succeed.
-   Builds multi-arch images; pushes to Docker Hub only when the validated
-   `publish` output is `true` (a tag push or explicit `publish=true` manual
-   dispatch). Logs in only in publish mode and uses the
-   `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` repository secrets. Stable tags also
-   publish `latest`; `-beta`/`-rc` publish `beta`; `-student` publishes
-   `student`; the exact version tag is always published. Requests build
-   provenance and SBOM attestations when publishing. Manual dispatch with
-   `publish=false` builds the multi-arch image without pushing.
+   (`--exit-code 1`), uploading the SARIF report as an artifact. The Phase 2
+   dry-run passed with zero findings.
+4. **publish / multi-arch** — runs only after validate, test, and build-scan
+   succeed. Builds a multi-arch OCI archive (`linux/amd64`, `linux/arm64`)
+   with SPDX SBOM and SLSA provenance attestations, verifies platforms, blobs,
+   attestations, and SHA-256 checksums with
+   `scripts/verify-oci-artifact.py`, and uploads dry-run verification
+   artifacts. In `publish=false` dry-run mode it never logs in to Docker Hub
+   and never pushes. In publish mode (`publish=true` plus an existing tag
+   matching the checked-out commit and repository secrets), it logs in only
+   then and pushes to Docker Hub; stable tags also publish `latest`,
+   `-beta`/`-rc` publish `beta`, `-student` publishes `student`, and the exact
+   version tag is always published. The path fails closed on any validation or
+   verification mismatch.
 
-Current state caveat: at audit time (2026-12-28) a local Trivy 0.70.0 scan of
-the built image (fixable `HIGH`/`CRITICAL` only) reported 7 CRITICAL and
-217 HIGH advisories in the pinned upstream base image and bundled
-dependencies, so the blocking scan will fail and publication is not ready
-until those are addressed. This was verified in the pre-release audit.
+Phase 2 status (2026-12-30): the dry-run run `52704905087` completed all four
+jobs successfully with inputs `tag=v0.1.0`, `publish=false`,
+`platforms=linux/amd64,linux/arm64`. The baseline image had 224 fixable
+HIGH/CRITICAL findings (7 CRITICAL, 217 HIGH); the final ARM64 local scan and
+the CI dry-run AMD64 blocking scan both report 0 fixable HIGH/CRITICAL findings
+(gate exit 0). The multi-arch OCI archive was verified with SBOM/provenance
+attestations for both platforms and a SHA-256 checksum; no Docker Hub login or
+push occurred. See [`reports/PHASE_2_CI_VERIFICATION.md`](../reports/PHASE_2_CI_VERIFICATION.md)
+and [`reports/PHASE_2_SECURITY_REMEDIATION.md`](../reports/PHASE_2_SECURITY_REMEDIATION.md).
+Publication is still not approved: the publish path has not been exercised,
+workflow execution remains unsandboxed, AMD64 runtime validation is
+outstanding, and a new independent pre-release audit is required.
 
 ## Controlled release procedure
 
 1. Run the workflow via `workflow_dispatch` with `publish: false` for the
    candidate tag and review the test, build, scan, and SBOM/provenance output.
-2. Resolve any blocking scan findings and re-run the dry run.
+   (Completed for `v0.1.0` on 2026-12-30; rerun after any image or workflow
+   change.)
+2. Resolve any blocking scan findings and re-run the dry run. (Phase 2 passes
+   the blocking gate; rebuild and rescan after base-image or dependency
+   changes.)
 3. Only after approval, run `workflow_dispatch` with `publish: true` (or push
-   the approved tag). Do not publish from local machines.
+   the approved tag). Do not publish from local machines. Publication also
+   requires a new independent pre-release audit and completion of the
+   outstanding public-release blockers.
 
 ## Secrets
 
@@ -76,6 +95,6 @@ docker compose up -d --build
 
 ## Do not publish
 
-Images are **not** published to Docker Hub by this audit. Build and run
-locally from source until publication is explicitly approved and all release
-gates are green.
+Images are **not** published to Docker Hub. Phase 2 performed dry-run
+verification only; build and run locally from source until publication is
+explicitly approved and all release gates are green.

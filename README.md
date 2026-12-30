@@ -21,7 +21,7 @@ and documentation for self-hosting.
 - Run history, step inputs/outputs, retry failed steps
 - Email (SMTP), HTTP, and built-in Community Edition pieces
 - Public landing page at `/` with an illustrative reimbursement workflow example
-- Docker image build configuration for AMD64 and ARM64 (local runtime validation so far: ARM64; AMD64 image build/scan is prepared in CI and runtime validation is pending)
+- Docker image build configuration for AMD64 and ARM64 (multi-arch CI dry-run builds and verifies both; local runtime validation is ARM64 and AMD64 runtime validation is pending)
 
 ## What this is not
 
@@ -29,8 +29,29 @@ and documentation for self-hosting.
 - Not Activepieces Cloud — Enterprise-only features (SSO, embedded portals,
   platform-managed SMTP) are not enabled in this default Community Edition setup
 - The landing page's workflow canvas is an illustrative example, not a live demo
-- Docker images are built locally and have not been published to Docker Hub
+- Docker images are built locally and have not been published to Docker Hub (the Phase 2 blocking Trivy scan passes with 0 fixable HIGH/CRITICAL findings and the GitHub Actions dry-run passed)
 - Workflow execution is **unsandboxed** (`AP_EXECUTION_MODE=UNSANDBOXED`); use only with a trusted single organization / private pilot. See [`docs/SECURITY.md`](docs/SECURITY.md)
+
+## Phase 2 status (2026-12-30)
+
+- **Image scan:** the blocking Trivy `HIGH,CRITICAL` gate reports **0 fixable**
+  findings on the final ARM64 image and on the CI dry-run AMD64 image (baseline:
+  224 fixable findings, 7 CRITICAL + 217 HIGH).
+- **Compose hardening:** read-only root filesystems, bounded `/tmp` tmpfs,
+  `cap_drop: [ALL]`, `no-new-privileges`, internal backend network, and
+  CPU/memory limits are applied to all three Compose stacks.
+- **Runtime verification (ARM64):** hardening checks, code-step E2E, full-volume
+  restore, `--no-stop` backup, restart/persistence, and interactive browser
+  checks (landing, auth redirect, sign-in, flows list, builder) passed in
+  disposable stacks.
+- **Release pipeline:** GitHub Actions dry-run
+  [`52704905087`](https://github.com/ivonexauce/UMBA-Workflow/actions/runs/52704905087)
+  passed end-to-end with multi-arch OCI/SBOM/provenance verification and
+  published nothing.
+- **Still required before public release:** workflow sandboxing is design-only
+  ([`reports/WORKFLOW_SANDBOX_ARCHITECTURE.md`](reports/WORKFLOW_SANDBOX_ARCHITECTURE.md)),
+  AMD64 runtime validation, publish-path rehearsal, and a new independent
+  pre-release audit.
 
 ## Repository
 

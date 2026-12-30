@@ -48,7 +48,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1536M
+          memory: 2G
           pids: 512
     networks:
       - edge
@@ -83,7 +83,7 @@ services:
       resources:
         limits:
           cpus: '2.0'
-          memory: 1536M
+          memory: 1G
           pids: 512
     networks:
       - edge

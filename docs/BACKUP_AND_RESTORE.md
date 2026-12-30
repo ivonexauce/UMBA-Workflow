@@ -1,7 +1,7 @@
 # Backup and Restore — UMBA Workflow
 
 **Script:** `scripts/backup.sh`  
-**Status:** Backup creation, archive permissions/integrity, failure cleanup/restart, and SQL dump restore into a disposable PostgreSQL instance were tested locally in an isolated Student Edition stack (2026-12-28, macOS ARM64). Full-volume restore and `--no-stop` mode were reviewed but not executed; see the caveats below.
+**Status:** Tested 2026-12-28 and 2026-12-30 in an isolated disposable Student Edition stack (macOS ARM64) with the Phase 2 Compose hardening applied. Verified: default stop-mode backup (stack stops/restarts healthy; valid gzip/tar archives; directory `0700`, files `0600`), full-volume restore into freshly recreated volumes (PostgreSQL 1,860 entries, Redis 5, cache 295; stack healthy; API sign-in; restored flow ran and a test step succeeded with expected output), `--no-stop` backup (containers and `StartedAt` unchanged, healthy, valid archive, SQL dump contains 90 `COPY public.` blocks), and restart/persistence across `compose restart` and `down`/`up -d` without `-v`. See caveats below for live-snapshot consistency and restore warnings.
 
 ## Backup
 
@@ -50,7 +50,10 @@ UMBA_BACKUP_DIR=/secure/umba-backups ./scripts/backup.sh
 `--no-stop` keeps services running. The SQL dump is still a consistent
 `pg_dump`, but the raw PostgreSQL/Redis volume archives are live filesystem
 snapshots and may not be transactionally consistent; prefer the SQL dump for
-database restores.
+database restores. Phase 2 verified `--no-stop` in a disposable Student stack
+(containers remained running with unchanged IDs/`StartedAt`, health stayed
+healthy, archives were valid, and the SQL dump contained the expected table
+data blocks).
 
 ### Confidentiality
 
@@ -97,8 +100,11 @@ volume. The commands below assume the base/production stack and its volumes;
 for Student, replace the `docker compose` calls with
 `docker compose -f docker-compose.student.yml`, replace the `-v` volume names
 with the Student names, and do not mix Student and main volumes. Full-volume
-restore was not executed during the pre-release audit; verify on a disposable
-copy first.
+restore was executed successfully in a disposable Student stack in Phase 2
+(2026-12-30), including restart, API sign-in, flow presence, and running a
+restored workflow step; always verify on a disposable copy first and **never**
+run these destructive commands against the main volumes unless intentionally
+restoring them.
 
 ```bash
 # Show volume names for the running stack before stopping it

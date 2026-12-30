@@ -106,5 +106,6 @@ Student backups can target the isolated stack with
 When ready for production, see
 [`PRODUCTION_DEPLOYMENT.md`](PRODUCTION_DEPLOYMENT.md) for VPS
 deployment with HTTPS, persistent volumes, backups, and access control.
-Production images are not yet published to Docker Hub; see
+Production images are not yet published to Docker Hub (the Phase 2 release
+dry-run passed without publishing); see
 [`DOCKER_HUB_RELEASE.md`](DOCKER_HUB_RELEASE.md).
