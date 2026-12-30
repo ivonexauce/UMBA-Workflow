@@ -17,7 +17,10 @@ ARG AP_BASE_IMAGE=ghcr.io/activepieces/activepieces:0.95.0
 # Stage 1: Web bundle build
 # ---------------------------------------------------------------------------
 
-FROM node:24-bookworm-slim AS web-build
+# The web bundle is static, architecture-independent output. Build it on the
+# build platform (native on CI) so multi-arch builds do not run Bun/Angular
+# under QEMU emulation for arm64; only the runtime stage is target-specific.
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS web-build
 
 ENV DEBIAN_FRONTEND=noninteractive \
     BUN_VERSION=1.5.0
